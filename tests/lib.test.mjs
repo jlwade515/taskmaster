@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { prepare, filterTasks, chipsFor, fmtDate, esc } from '../www/js/lib.js';
+import { createStore } from '../www/js/store.js';
+
+const data = JSON.parse(readFileSync(new URL('../www/data/tasks.json', import.meta.url)));
+const { tasks } = prepare(data);
+const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const fresh = async () => { const s = createStore({ local: mem(), prefs: null }); await s.load(); return s; };
+const find = (re) => tasks.find((t) => re.test(t.first));
+
+test('row text joins the whole brief so setup lines read in context', () => {
+  assert.match(find(/^In the lab there is a watermelon/).first, /Eat as much watermelon as possible/);
+});
+
+test('real data: known tasks import with the right show, episode and format', () => {
+  const t = find(/^Bring in the best drinking vessel/);
+  assert.equal(t.where, 'UK · S11 E2'); assert.equal(t.format, 'prize'); assert.equal(t.aired, '2021-03-25');
+  const n = find(/^Act out the nursery rhymes/);
+  assert.equal(n.where, 'UK · S11 E3'); assert.equal(n.format, 'live'); assert.ok(n.flags.includes('team'));
+});
+
+test('library hides grouping-only rows and keeps every other task', () => {
+  assert.equal(tasks.length, data.tasks.filter((t) => !t.parent).length);
+  assert.ok(tasks.length > 4400);
+});
+
+test('search matches brief text, tags and show code; all words must match', async () => {
+  const s = await fresh();
+  const r = filterTasks(tasks, { query: 'drinking vessel' }, s);
+  assert.match(r[0].first, /best drinking vessel/i, 'exact phrase ranks first');
+  assert.ok(filterTasks(tasks, { query: 'zzqqxx' }, s).length === 0);
+});
+
+test('hidden tasks leave every list except Hidden; favorites filter works', async () => {
+  const s = await fresh();
+  const t = find(/^Bring in the best drinking vessel/);
+  s.toggleFav(t.id);
+  assert.deepEqual(filterTasks(tasks, { filter: 'fav' }, s).map((x) => x.id), [t.id]);
+  s.toggleHidden(t.id);
+  assert.equal(filterTasks(tasks, { filter: 'all' }, s).some((x) => x.id === t.id), false);
+  assert.equal(filterTasks(tasks, { filter: 'prize' }, s).some((x) => x.id === t.id), false);
+  assert.deepEqual(filterTasks(tasks, { filter: 'hidden' }, s).map((x) => x.id), [t.id]);
+  assert.equal(filterTasks(tasks, { filter: 'fav' }, s).length, 0);
+});
+
+test('format, flag and home-friendly filters', async () => {
+  const s = await fresh();
+  assert.ok(filterTasks(tasks, { filter: 'live' }, s).every((t) => t.format === 'live'));
+  assert.ok(filterTasks(tasks, { filter: 'team' }, s).every((t) => t.flags.includes('team')));
+  assert.equal(filterTasks(tasks, { filter: 'home' }, s).length, tasks.filter((t) => t.home).length);
+});
+
+test('chips and dates read as designed', () => {
+  assert.deepEqual(chipsFor(find(/^Bring in the best drinking vessel/)), ['PRIZE', 'CREATIVE']);
+  assert.equal(fmtDate('2021-03-25'), '25 Mar 2021');
+  assert.equal(esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+});

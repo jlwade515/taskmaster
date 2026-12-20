@@ -1,25 +1,196 @@
 import { createStore } from './store.js';
+import { prepare, filterTasks, chipsFor, fmtDate, esc, FLAGS, label } from './lib.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
-const TABS = [['library', 'Library'], ['play', 'Play'], ['data', 'Data']];
-let tab = 'library';
-let tasks = [];
+const UIKEY = 'taskmaster.ui';
+const PAGE = 60;
 
-async function loadTasks() {
-  try { const r = await fetch('data/tasks.json'); if (r.ok) return (await r.json()).tasks || []; } catch {}
-  return [];
+// ---------- debug trace (Copy debug info) ----------
+const trace = [];
+const log = (a, d) => { trace.push([new Date().toISOString().slice(11, 19), a, d ?? '']); if (trace.length > 200) trace.shift(); };
+
+// ---------- ui state (survives reload) ----------
+let ui = { tab: 'library', filter: 'all', query: '', theme: 'light' };
+try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
+const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
+
+let db = { tasks: [], shows: [], source: null };
+let shown = [];
+let limit = PAGE;
+let sheet = null; // { kind:'task', id } | { kind:'more' } | { kind:'menu' }
+let toast = null; // { text, undo }
+
+const ICON = {
+  mark: '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="10" y="1" width="6" height="3" fill="currentColor"/><circle cx="13" cy="15" r="10" fill="currentColor"/><circle cx="13" cy="15" r="7" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="12" y="9" width="2" height="7" fill="var(--bg)"/><rect x="12" y="14" width="5" height="2" fill="var(--accent)"/></svg>',
+  menu: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="2.2" fill="currentColor"/><rect x="2" y="9" width="16" height="2.2" fill="currentColor"/><rect x="2" y="14" width="16" height="2.2" fill="currentColor"/></svg>',
+  search: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11.5" y="11" width="2.4" height="6" transform="rotate(-45 12.7 14)" fill="currentColor"/></svg>',
+  library: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="3" width="16" height="3" fill="currentColor"/><rect x="3" y="9.5" width="16" height="3" fill="currentColor"/><rect x="3" y="16" width="16" height="3" fill="currentColor"/></svg>',
+  play: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3l13 8-13 8z" fill="currentColor"/></svg>',
+  data: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="12" width="4" height="7" fill="currentColor"/><rect x="9" y="7" width="4" height="12" fill="currentColor"/><rect x="15" y="3" width="4" height="16" fill="currentColor"/></svg>',
+};
+
+const SEG = [['all', 'ALL'], ['fav', '★'], ['prize', 'PRIZE'], ['live', 'LIVE']];
+const MORE_FORMATS = ['filmed', 'homework'];
+const segLabel = () => (SEG.some(([k]) => k === ui.filter) ? 'MORE ▾'
+  : `${ui.filter === 'hidden' ? 'HIDDEN' : ui.filter.startsWith('show:') ? (db.shows.find((s) => `show:${s.id}` === ui.filter)?.code || 'SHOW') : label(ui.filter)} ▾`);
+
+function refilter() { shown = filterTasks(db.tasks, ui, store); limit = PAGE; }
+
+function rowHtml(t) {
+  const played = store.timesPlayed(t.id);
+  const hiddenView = ui.filter === 'hidden';
+  const chips = [
+    played ? `<span class="chip used">PLAYED ${played}×</span>` : '',
+    t.where ? `<span class="chip show">${esc(t.where)}</span>` : '',
+    ...chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`),
+  ].join('');
+  const right = hiddenView
+    ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>`
+    : `<button class="star${store.isFav(t.id) ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="Favorite">${store.isFav(t.id) ? '★' : '☆'}</button>`;
+  return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
+}
+
+function libraryHtml() {
+  const n = shown.length;
+  const noun = `${ui.filter === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
+  return `
+    <div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ui.filter === 'hidden' ? `${Object.keys(store.state.hidden).length} hidden` : db.tasks.length.toLocaleString()} task${ui.filter === 'hidden' && Object.keys(store.state.hidden).length === 1 ? '' : 's'}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}</div>
+    <div class="seg">${SEG.map(([k, l]) => `<button class="${ui.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}<button class="${SEG.some(([k]) => k === ui.filter) ? '' : 'on'}" data-act="more">${esc(segLabel())}</button></div>
+    <div class="count cap">${n.toLocaleString()} ${noun}</div>
+    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.filter === 'hidden' ? 'Nothing hidden.' : ui.filter === 'fav' ? 'No favorites yet. Tap ☆ on a task.' : 'No tasks match.'}</div>` : ''}</div>`;
+}
+
+function taskSheet(t) {
+  const played = store.timesPlayed(t.id);
+  const fav = store.isFav(t.id); const hid = store.isHidden(t.id);
+  const types = [t.format, ...t.flags].filter(Boolean).map(label);
+  if (t.home) types.push('HOME-FRIENDLY');
+  const brief = t.brief.length
+    ? t.brief.map((b) => `${b.note ? `<div class="cap note">${esc(b.note)}</div>` : ''}<div class="brief">${b.text.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')
+    : `<div class="brief">${esc(t.title)}</div><div class="cap note">Exact wording not revealed on the show</div>`;
+  return `<div class="dim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Task"><div class="grab"></div>
+    <div class="m"><span class="chip show">${esc(t.where || t.showName)}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+    ${brief}
+    <div class="facts"><div><div class="cap">Aired</div><div class="v">${esc(fmtDate(t.aired))}</div></div><div><div class="cap">Show</div><div class="v">${esc(t.showName)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
+    ${t.tags.length ? `<div class="tags">${esc(t.tags.join(' · ').replace(/-/g, ' '))}</div>` : ''}
+    <div class="two">${hid ? '' : `<button class="${fav ? 'btn-line' : 'btn-fill'}" data-act="fav" data-id="${t.id}">${fav ? '★ FAVORITED' : '★ FAVORITE'}</button>`}<button class="btn-line" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}">${hid ? 'SHOW AGAIN' : 'HIDE'}</button></div>
+    <div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div></div>`;
+}
+
+function moreSheet() {
+  const hiddenN = Object.keys(store.state.hidden).length;
+  const opt = (k, l) => `<button class="${ui.filter === k ? 'on' : ''}" data-filter="${k}">${esc(l)}</button>`;
+  return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+    <div class="sec cap">Format</div><div class="opts">${MORE_FORMATS.map((k) => opt(k, label(k))).join('')}${opt('home', 'HOME-FRIENDLY')}</div>
+    <div class="sec cap">Type</div><div class="opts">${FLAGS.map((k) => opt(k, label(k))).join('')}</div>
+    <div class="sec cap">Show</div><div class="opts">${db.shows.map((s) => opt(`show:${s.id}`, s.code)).join('')}</div>
+    <div class="sec cap">Yours</div><div class="opts">${opt('hidden', `HIDDEN (${hiddenN})`)}</div></div>`;
+}
+
+function menuSheet() {
+  return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+    <button class="mrow" data-act="theme">Dark mode<span class="r tog${ui.theme === 'dark' ? ' on' : ''}"></span></button>
+    <button class="mrow" data-act="debug">Copy debug info</button>
+    <div class="credit" style="text-align:left;line-height:1.5">Tasks: TaskMaster.Info by Karl Craven, now on <b>taskmaster.wiki</b>, CC BY-NC-SA 4.0. Snapshot ${esc(db.source?.snapshot || '')}. Free and private; not affiliated with Avalon.</div></div>`;
+}
+
+function placeholder(name) {
+  return `<p class="empty">${name} is being built next.<br>Screens are in the mockups for approval.</p>`;
 }
 
 function render() {
-  const body = tasks.length ? '' : '<p class="empty">No tasks loaded yet.<br>They arrive with the first import from taskmaster.wiki.</p>';
+  document.documentElement.dataset.theme = ui.theme;
+  const main = ui.tab === 'library' ? libraryHtml() : placeholder(ui.tab === 'play' ? 'Play' : 'Data');
+  const t = sheet?.kind === 'task' ? db.tasks.find((x) => x.id === sheet.id) : null;
   $app.innerHTML = `
-    <header class="hd"><span class="t">Taskmaster</span></header>
-    <main class="main">${body}</main>
-    <nav class="tabs">${TABS.map(([k, l]) => `<button class="tab${k === tab ? ' on' : ''}" data-tab="${k}">${l.toUpperCase()}</button>`).join('')}</nav>`;
+    <header class="hd">${ICON.mark}<span class="t">${ui.tab === 'library' ? 'Taskmaster' : ui.tab}</span><button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
+    <main class="main">${main}</main>
+    <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
+    ${t ? taskSheet(t) : sheet?.kind === 'more' ? moreSheet() : sheet?.kind === 'menu' ? menuSheet() : ''}
+    ${toast ? `<div class="toast"><span>${esc(toast.text)}</span><button data-act="undo">UNDO</button></div>` : ''}`;
+  watchSentinel();
 }
 
-$app.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; render(); } });
+// Rows render in pages of 60 as you scroll, so 4,000+ tasks stay fast.
+let io;
+function watchSentinel() {
+  io?.disconnect();
+  const s = document.getElementById('sentinel');
+  if (!s) return;
+  io = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    const list = document.getElementById('list');
+    const from = limit; limit += PAGE;
+    s.insertAdjacentHTML('beforebegin', shown.slice(from, limit).map(rowHtml).join(''));
+    if (limit >= shown.length) { s.remove(); io.disconnect(); }
+  }, { root: document.getElementById('list'), rootMargin: '600px' });
+  io.observe(s);
+}
+
+function updateRow(id) {
+  const row = document.querySelector(`.row[data-open="${id}"]`);
+  const t = db.tasks.find((x) => x.id === id);
+  if (row && t) row.outerHTML = rowHtml(t);
+}
+
+$app.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act],[data-tab],[data-filter],[data-open]');
+  if (!el) return;
+  const id = Number(el.dataset.id);
+  if (toast && el.dataset.act !== 'undo') toast = null;
+  if (el.dataset.tab) { ui.tab = el.dataset.tab; sheet = null; saveUi(); log('tab', ui.tab); return render(); }
+  if (el.dataset.filter) { ui.filter = el.dataset.filter; sheet = null; saveUi(); refilter(); log('filter', ui.filter); render(); document.getElementById('list')?.scrollTo(0, 0); return; }
+  switch (el.dataset.act) {
+    case 'fav': {
+      const on = store.toggleFav(id); log('fav', `${id}:${on}`);
+      if (ui.filter === 'fav') { refilter(); return render(); }
+      if (sheet) return render();
+      return updateRow(id);
+    }
+    case 'hide': store.toggleHidden(id); log('hide', id); toast = { text: 'Hidden. Find it under More ▾ Hidden.', undo: id }; sheet = null; refilter(); return render();
+    case 'unhide': store.toggleHidden(id); log('unhide', id); sheet = null; refilter(); return render();
+    case 'undo': if (toast?.undo) { store.toggleHidden(toast.undo); log('undo-hide', toast.undo); } toast = null; refilter(); return render();
+    case 'more': sheet = { kind: 'more' }; return render();
+    case 'menu': sheet = { kind: 'menu' }; return render();
+    case 'close': sheet = null; return render();
+    case 'clear': ui.query = ''; saveUi(); refilter(); render(); return document.getElementById('q')?.focus();
+    case 'theme': ui.theme = ui.theme === 'dark' ? 'light' : 'dark'; saveUi(); return render();
+    case 'debug': {
+      const info = JSON.stringify({ app: 'taskmaster', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
+      try { await navigator.clipboard.writeText(info); el.textContent = 'Copied'; } catch { el.textContent = 'Copy failed'; }
+      return;
+    }
+    default:
+      if (el.dataset.open) { sheet = { kind: 'task', id: Number(el.dataset.open) }; log('open', el.dataset.open); render(); }
+  }
+});
+
+let qTimer;
+$app.addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return;
+  ui.query = e.target.value;
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => {
+    saveUi(); refilter();
+    // Update only the list and count so the search box keeps focus.
+    const list = document.getElementById('list');
+    const tmp = document.createElement('div'); tmp.innerHTML = libraryHtml();
+    document.querySelector('.count').replaceWith(tmp.querySelector('.count'));
+    list.replaceWith(tmp.querySelector('#list'));
+    const s = document.querySelector('.search');
+    if (ui.query && !s.querySelector('.clr')) s.insertAdjacentHTML('beforeend', '<button class="clr" data-act="clear" aria-label="Clear">×</button>');
+    if (!ui.query) s.querySelector('.clr')?.remove();
+    watchSentinel();
+  }, 120);
+});
+
+window.__taskmaster = { store, ui: () => ui, trace };
+
 await store.load();
-tasks = await loadTasks();
+try {
+  const r = await fetch('data/tasks.json');
+  db = prepare(await r.json());
+} catch (err) { log('load-failed', String(err)); }
+refilter();
 render();
