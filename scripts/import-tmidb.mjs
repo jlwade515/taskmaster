@@ -19,10 +19,13 @@ const CODES = {
   'United States': 'US', USA: 'US', Canada: 'CA', Sweden: 'SE', Norway: 'NO', Denmark: 'DK', Finland: 'FI',
   Belgium: 'BE', Netherlands: 'NL', Spain: 'ES', France: 'FR', Croatia: 'HR', Portugal: 'PT', Germany: 'DE',
   Poland: 'PL', India: 'IN', 'South Africa': 'ZA', Italy: 'IT', Chile: 'CL', Mexico: 'MX', Ireland: 'IE',
+  Estonia: 'EE', Iceland: 'IS',
 };
+// Shows that share a country get their own code.
+const BY_NAME = { 'The Taskmaster': 'FRINGE', 'Junior Taskmaster': 'UK JR', 'Juniori Suurmestari': 'FI JR' };
 const showOut = shows.map((s) => ({
-  id: s.id, code: CODES[s.country] || (s.country || s.name).slice(0, 2).toUpperCase(),
-  name: s.name, en: s.english_name || null, country: s.country,
+  id: s.id, code: BY_NAME[s.name] || CODES[s.country] || (s.country || s.name).slice(0, 2).toUpperCase(),
+  name: s.name, en: s.english_name || null, country: s.country, years: [s.start_year, s.end_year],
 }));
 const seen = {};
 for (const s of showOut) {
