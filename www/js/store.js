@@ -1,7 +1,7 @@
 // Saved data: favorites, hidden, played, games, custom tasks. Kept forever.
 // Saved twice: localStorage (instant) and Capacitor Preferences on iOS (survives WebView cleanup).
 const KEY = 'taskmaster.v1';
-const blank = () => ({ v: 1, savedAt: 0, fav: {}, hidden: {}, played: {}, games: [], custom: [], players: [] });
+const blank = () => ({ v: 1, savedAt: 0, fav: {}, hidden: {}, played: {}, games: [], custom: [], players: [], current: null, setup: null });
 
 export function createStore({ local = globalThis.localStorage, prefs = globalThis.Capacitor?.Plugins?.Preferences, now = () => Date.now() } = {}) {
   let s = blank();
@@ -33,6 +33,8 @@ export function createStore({ local = globalThis.localStorage, prefs = globalThi
     toggleHidden: (id) => { const on = toggle('hidden', id); if (on && s.fav[id]) { delete s.fav[id]; save(); } return on; },
     markPlayed: (id, gameId) => { (s.played[id] ||= []).push(gameId); save(); },
     addGame: (g) => { s.games.push(g); save(); },
+    // Replace one top-level field (current game, setup, players, custom tasks) and save.
+    put: (key, value) => { s[key] = value; save(); return value; },
     updateGame: (id, patch) => { const g = s.games.find((x) => x.id === id); if (g) { Object.assign(g, patch); save(); } return g; },
   };
 }

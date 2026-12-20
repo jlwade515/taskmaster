@@ -26,6 +26,7 @@ export function filterTasks(tasks, { filter = 'all', query = '' }, store) {
     if (filter === 'hidden') { if (!hidden) return false; }
     else if (hidden) return false;
     if (filter === 'fav' && !store.isFav(t.id)) return false;
+    if (filter === 'mine' && !t.custom) return false;
     if (FORMATS.includes(filter) && t.format !== filter) return false;
     if (FLAGS.includes(filter) && !t.flags.includes(filter)) return false;
     if (filter === 'home' && !t.home) return false;
@@ -51,4 +52,12 @@ export function fmtDate(iso) {
   if (!iso) return 'Unknown';
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`;
+}
+
+// Your own tasks, shaped like show tasks so the Library and games treat them the same.
+export function prepareCustom(list) {
+  return list.map((t) => {
+    const first = t.brief.flatMap((b) => b.text).join(' ');
+    return { ...t, first, where: 'MINE', showName: 'My tasks', aired: null, briefUnknown: false, hay: [first, 'mine', t.format, ...t.flags].join(' ').toLowerCase() };
+  });
 }

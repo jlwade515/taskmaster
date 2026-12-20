@@ -38,3 +38,12 @@ test('corrupt saved data starts clean instead of crashing', async () => {
   const s = createStore({ local, prefs: null }); await s.load();
   assert.deepEqual(s.state.fav, {});
 });
+
+test('current game and players survive a reload', async () => {
+  const local = mem();
+  const a = createStore({ local, prefs: null }); await a.load();
+  a.put('players', [{ id: 'p1', name: 'Justin', color: '#2F6FDE' }]);
+  a.put('current', { id: 'g1', cur: 2 });
+  const b = createStore({ local, prefs: null }); await b.load();
+  assert.equal(b.state.players[0].name, 'Justin'); assert.equal(b.state.current.cur, 2);
+});
