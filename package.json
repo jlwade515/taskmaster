@@ -10,8 +10,8 @@
   "scripts": {
     "icons": "node scripts/make-icons.mjs",
     "head": "node scripts/inject-head.mjs",
-    "import:sample": "node scripts/import-tasks.mjs --sample",
-    "import": "node scripts/import-tasks.mjs",
+    
+    "import": "node scripts/import-tmidb.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

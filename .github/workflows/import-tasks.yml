@@ -1,40 +1,48 @@
 name: Import tasks
 
+# Builds www/data/tasks.json from the TaskMaster.Info database dump.
+# The dump is saved in data/source/ because TaskMaster.Info goes offline at the end of 2026.
+
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'sample or full'
-        default: 'sample'
   push:
     branches: [main]
-    paths: ['scripts/import-tasks.mjs']
+    paths: ['scripts/import-tmidb.mjs', 'scripts/sqldump.mjs', '.github/workflows/import-tasks.yml']
 
 permissions:
   contents: write
 
+concurrency:
+  group: import-tasks
+  cancel-in-progress: false
+
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Import
+      - name: Get the dump (saved copy, else download)
         run: |
-          MODE="${{ github.event.inputs.mode || 'sample' }}"
-          if grep -q "IMPORT_MODE_FULL" scripts/import-tasks.mjs && [ "$MODE" = "sample" ] && [ "${{ github.event_name }}" = "push" ]; then MODE=full; fi
-          if [ "$MODE" = "full" ]; then node scripts/import-tasks.mjs; else node scripts/import-tasks.mjs --sample; fi
-          echo "MODE=$MODE" >> "$GITHUB_ENV"
+          mkdir -p data/source build/tmidb
+          if [ ! -f data/source/tmidb.sql.zip ]; then
+            curl -sSL -A "TaskmasterFamilyApp/1.0 (private, non-commercial)" -o data/source/tmidb.sql.zip https://taskmaster.info/files/tmidb.sql.zip
+          fi
+          unzip -o -q data/source/tmidb.sql.zip -d build/tmidb
+          echo "SNAPSHOT=$(unzip -l data/source/tmidb.sql.zip | awk 'NR==4{print $2}')" >> "$GITHUB_ENV"
+      - name: Unit tests
+        run: node --test tests/sqldump.test.mjs
+      - name: Build tasks.json
+        run: node scripts/import-tmidb.mjs build/tmidb
       - name: Commit data
-        if: env.MODE == 'full'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add www/data/tasks.json
+          git add data/source/tmidb.sql.zip www/data/tasks.json
           git diff --cached --quiet && echo "No change" && exit 0
-          git commit -m "Import tasks from taskmaster.wiki"
+          git commit -m "Import tasks from TaskMaster.Info dump (snapshot $SNAPSHOT)"
           git pull --rebase origin main
           git push origin HEAD:main

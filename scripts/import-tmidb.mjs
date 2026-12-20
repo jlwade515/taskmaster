@@ -1,0 +1,108 @@
+// Builds www/data/tasks.json from the TaskMaster.Info database dump (data/source/tmidb.sql.zip).
+// Source: TaskMaster.Info by Karl Craven (data now on taskmaster.wiki, CC BY-NC-SA 4.0).
+// Private, non-commercial use with credit. Never edit task data by hand: change this script.
+//   node scripts/import-tmidb.mjs <folder with the unzipped .sql files>
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readTable } from './sqldump.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dir = process.argv[2] || path.join(root, 'build', 'tmidb');
+const table = async (name) => readTable(await readFile(path.join(dir, `tmidb_table_${name}.sql`), 'utf8')).rows;
+
+const [tasks, briefs, shows, seasons, episodes] = await Promise.all(
+  ['tasks', 'task_briefs', 'shows', 'seasons', 'episodes'].map(table));
+
+const CODES = {
+  'United Kingdom': 'UK', UK: 'UK', England: 'UK', 'Great Britain': 'UK', Australia: 'AU', 'New Zealand': 'NZ',
+  'United States': 'US', USA: 'US', Canada: 'CA', Sweden: 'SE', Norway: 'NO', Denmark: 'DK', Finland: 'FI',
+  Belgium: 'BE', Netherlands: 'NL', Spain: 'ES', France: 'FR', Croatia: 'HR', Portugal: 'PT', Germany: 'DE',
+  Poland: 'PL', India: 'IN', 'South Africa': 'ZA', Italy: 'IT', Chile: 'CL', Mexico: 'MX', Ireland: 'IE',
+};
+const showOut = shows.map((s) => ({
+  id: s.id, code: CODES[s.country] || (s.country || s.name).slice(0, 2).toUpperCase(),
+  name: s.name, en: s.english_name || null, country: s.country,
+}));
+const seen = {};
+for (const s of showOut) {
+  if (seen[s.code]) console.warn(`Two shows share code ${s.code}: ${seen[s.code]} / ${s.name}`);
+  seen[s.code] = s.name;
+}
+
+const seasonById = new Map(seasons.map((s) => [s.id, s]));
+const episodeById = new Map(episodes.map((e) => [e.id, e]));
+const briefsByTask = new Map();
+for (const b of briefs.sort((a, c) => (a.sort_order ?? 0) - (c.sort_order ?? 0))) {
+  if (!briefsByTask.has(b.task_id)) briefsByTask.set(b.task_id, []);
+  briefsByTask.get(b.task_id).push(b);
+}
+const pipes = (v) => (v || '').split('|').map((x) => x.trim()).filter(Boolean);
+const seasonLabel = (s) => {
+  if (!s) return null;
+  const num = (s.title || '').match(/^(Series|Season|Sæson|Säsong|Sesong|Temporada|Saison|Staffel|Kausi|Seizoen)\s+(\d+)$/i);
+  return num ? `S${num[2]}` : s.title;
+};
+
+let noBrief = 0;
+const out = [];
+for (const t of tasks) {
+  const bs = briefsByTask.get(t.id) || [];
+  const brief = bs.map((b) => ({
+    note: b.brief_note || null,
+    text: (b.brief_text || '').split('||').map((p) => p.split('|').join('\n').trim()).filter(Boolean),
+  })).filter((b) => b.text.length);
+  if (!brief.length) noBrief++;
+  const se = seasonById.get(t.season_id);
+  const ep = episodeById.get(t.episode_id);
+  const flags = [
+    t.solo_task && 'solo', t.team_task && 'team', t.split_task && 'split', t.special_task && 'special',
+    t.tie_breaker && 'tiebreak', t.creative_task && 'creative', t.mental_task && 'mental',
+    t.physical_task && 'physical', t.social_task && 'social',
+  ].filter(Boolean);
+  out.push({
+    id: t.id,
+    title: t.title,
+    brief,
+    briefUnknown: !!t.task_brief_unknown,
+    show: t.show_id,
+    season: seasonLabel(se),
+    seasonTitle: se?.title || null,
+    special: !!se?.special,
+    episode: ep?.sort_order ?? null,
+    episodeTitle: ep?.title || null,
+    aired: ep?.ep_date || null,
+    format: t.task_format,
+    flags,
+    judged: t.judgment_type,
+    origin: t.originality,
+    home: t.hometasking === 1,
+    unaired: !!t.unaired,
+    nonCompetition: !!t.non_competition,
+    parent: !!t.parent_task,
+    scored: !!t.scored,
+    bonus: !!t.bonus_points_available,
+    deduction: !!t.deduction_points_available,
+    tags: [...pipes(t.noun_tags), ...pipes(t.verb_tags), ...pipes(t.descriptor_tags)],
+  });
+}
+
+const data = {
+  source: {
+    name: 'TaskMaster.Info database (Karl Craven), now on taskmaster.wiki',
+    url: 'https://taskmaster.wiki',
+    license: 'CC BY-NC-SA 4.0 — private, non-commercial use',
+    snapshot: process.env.SNAPSHOT || null,
+    imported: new Date().toISOString().slice(0, 10),
+  },
+  counts: { tasks: out.length, withBrief: out.length - noBrief, home: out.filter((t) => t.home).length },
+  shows: showOut,
+  tasks: out,
+};
+await mkdir(path.join(root, 'www', 'data'), { recursive: true });
+await writeFile(path.join(root, 'www', 'data', 'tasks.json'), JSON.stringify(data));
+console.log('Shows:', showOut.map((s) => `${s.code}=${s.name} (${s.country})`).join(' | '));
+console.log('Counts:', JSON.stringify(data.counts));
+const fmt = {}; for (const t of out) fmt[t.format] = (fmt[t.format] || 0) + 1;
+console.log('Formats:', JSON.stringify(fmt));
+console.log('Sample:', JSON.stringify(out.find((t) => t.title === 'Best drinking vessel' || /drinking vessel/i.test(t.title))));
