@@ -43,3 +43,15 @@
 - Tie-breaker: random unplayed one of the show's tie-breaker tasks; you tap who won; no points added.
 - Secret reading skips the judge; after everyone reads, the task card stays hidden until you tap Show it.
 - Tie-breaker tasks never appear as normal game tasks.
+
+## Round 2 (19 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Library filters | Done | One filter button inside the search bar opens a dropdown with everything: Show me (All/★/Mine/Hidden), Format ⓘ, Type ⓘ, Show. Count line shows what's on, with Clear |
+| ⓘ for Format and Type | Done | Plain-English meanings |
+| Play options | Done | One ⓘ for all five options |
+| Exclude types | Done | Tap once include, again leave out (NO …), again clear |
+| Players | Done | − / + sets how many; one name box each with a random color, tap the square to change it; names remembered |
+| Tests | 25 unit pass; Library and full-game click-throughs pass, no console errors, no sideways scroll |
+
+Decided (override if needed): within Format or Type any picked one matches; Format, Type and Show must all match. Home sits in the Type list. Blank names play as "Player N"; records add up by name.

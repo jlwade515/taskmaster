@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { prepare } from '../www/js/lib.js';
 import { createStore } from '../www/js/store.js';
-import { pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, leaders, tiebreakPool, defaultTeams, DEFAULT_SETTINGS, resolveTeams } from '../www/js/game.js';
+import { playersFromNames, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, leaders, tiebreakPool, defaultTeams, DEFAULT_SETTINGS, resolveTeams } from '../www/js/game.js';
 
 const { tasks } = prepare(JSON.parse(readFileSync(new URL('../www/data/tasks.json', import.meta.url))));
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
@@ -13,11 +13,11 @@ const P = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
 test('pool respects types, home-friendly, hidden, played; never includes tie-breakers or unknown briefs', async () => {
   const s = await fresh();
-  const p = pool(tasks, { ...DEFAULT_SETTINGS, types: ['prize'], home: true }, s);
+  const p = pool(tasks, { ...DEFAULT_SETTINGS, types: { prize: 'in' }, home: true }, s);
   assert.ok(p.length > 0);
   assert.ok(p.every((t) => t.format === 'prize' && t.home && !t.flags.includes('tiebreak') && t.brief.length));
   s.toggleHidden(p[0].id); s.markPlayed(p[1].id, 'g');
-  const p2 = pool(tasks, { ...DEFAULT_SETTINGS, types: ['prize'], home: true }, s);
+  const p2 = pool(tasks, { ...DEFAULT_SETTINGS, types: { prize: 'in' }, home: true }, s);
   assert.equal(p2.some((t) => t.id === p[0].id), false);
   assert.equal(p2.some((t) => t.id === p[1].id), false);
   assert.ok(pool(tasks, { ...DEFAULT_SETTINGS, skipPlayed: false, types: ['prize'], home: true }, s).some((t) => t.id === p[1].id));
@@ -68,4 +68,20 @@ test('tie-breaker pool is real tie-breaker tasks only', async () => {
   const tb = tiebreakPool(tasks, s);
   assert.ok(tb.length > 20);
   assert.ok(tb.every((t) => t.flags.includes('tiebreak')));
+});
+
+test('types can be left out; old list format still works', async () => {
+  const s = await fresh();
+  const noLive = pool(tasks, { ...DEFAULT_SETTINGS, skipPlayed: false, types: { live: 'out', team: 'out' } }, s);
+  assert.ok(noLive.length > 1000);
+  assert.ok(noLive.every((t) => t.format !== 'live' && !t.flags.includes('team')));
+  const mixed = pool(tasks, { ...DEFAULT_SETTINGS, skipPlayed: false, types: { live: 'in', physical: 'out' } }, s);
+  assert.ok(mixed.length > 0 && mixed.every((t) => t.format === 'live' && !t.flags.includes('physical')));
+  assert.ok(pool(tasks, { ...DEFAULT_SETTINGS, skipPlayed: false, types: ['prize'] }, s).every((t) => t.format === 'prize'));
+});
+
+test('player names: blanks filled, repeats kept apart, ids stable across games', () => {
+  const p = playersFromNames([{ name: 'Justin', color: '#1' }, { name: '', color: '#2' }, { name: 'justin ', color: '#3' }]);
+  assert.deepEqual(p.map((x) => x.name), ['Justin', 'Player 2', 'justin']);
+  assert.deepEqual(p.map((x) => x.id), ['n:justin', 'n:player 2', 'n:justin#2']);
 });

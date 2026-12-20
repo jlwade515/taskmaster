@@ -2,18 +2,26 @@
 export const COLORS = ['#2F6FDE', '#C2387A', '#2E8B57', '#D9822B', '#7A4FC4', '#1F8A9A', '#8A6A1C', '#5A5A5A'];
 export const TYPE_KEYS = ['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework', 'social', 'solo', 'split', 'special'];
 
-export const DEFAULT_SETTINGS = { count: 5, types: [], home: false, skipPlayed: true, rotate: false, secret: false, custom: false };
+export const DEFAULT_SETTINGS = { count: 5, types: {}, home: false, skipPlayed: true, rotate: false, secret: false, custom: false };
+
+// types: { prize: 'in', live: 'out', ... }. An older plain list means all included.
+export function typeRule(types) {
+  const t = Array.isArray(types) ? Object.fromEntries(types.map((k) => [k, 'in'])) : (types || {});
+  return { inc: Object.keys(t).filter((k) => t[k] === 'in'), exc: Object.keys(t).filter((k) => t[k] === 'out') };
+}
 
 const matchesType = (t, k) => t.format === k || t.flags.includes(k);
 
 // Tasks a game may draw from: playable text, not hidden, not tie-breakers, and the chosen options.
 export function pool(tasks, settings, store, customTasks = []) {
   const all = settings.custom ? [...tasks, ...customTasks] : tasks;
+  const { inc, exc } = typeRule(settings.types);
   return all.filter((t) => t.brief.length && !t.briefUnknown && !t.flags.includes('tiebreak')
     && !store.isHidden(t.id)
     && (!settings.home || t.home)
     && (!settings.skipPlayed || !store.timesPlayed(t.id))
-    && (!settings.types.length || settings.types.some((k) => matchesType(t, k))));
+    && (!inc.length || inc.some((k) => matchesType(t, k)))
+    && !exc.some((k) => matchesType(t, k)));
 }
 
 export function shuffle(arr, rand = Math.random) {
@@ -88,6 +96,19 @@ export function leaders(game) {
 }
 
 export const tiebreakPool = (tasks, store) => tasks.filter((t) => t.flags.includes('tiebreak') && t.brief.length && !store.isHidden(t.id));
+
+// Players for a game from typed names: blank names become "Player N", repeats get a number.
+// The id comes from the name so records add up across games.
+export function playersFromNames(entries) {
+  const seen = {};
+  return entries.map((e, i) => {
+    const name = (e.name || '').trim() || `Player ${i + 1}`;
+    let id = `n:${name.toLowerCase()}`;
+    seen[id] = (seen[id] || 0) + 1;
+    if (seen[id] > 1) id += `#${seen[id]}`;
+    return { id, name, color: e.color };
+  });
+}
 
 // Two teams, players split alternately.
 export function defaultTeams(players) {

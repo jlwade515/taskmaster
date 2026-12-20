@@ -1,30 +1,38 @@
 // Play, Data and custom-task screens. app.js owns the shell and the Library.
 import { esc, label, chipsFor } from './lib.js';
-import { COLORS, DEFAULT_SETTINGS, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
+import { COLORS, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
 
 let C; // context from app.js: { store, db, ui, saveUi, log, render, customTasks, findTask }
 export const initViews = (ctx) => { C = ctx; };
 
 const S = () => C.store.state;
 const uid = () => Math.random().toString(36).slice(2, 9);
-const nameOf = (pid) => S().players.find((p) => p.id === pid)?.name || 'Player';
-const colorOf = (pid, game) => (game?.players.find((p) => p.id === pid) || S().players.find((p) => p.id === pid))?.color || 'var(--ink2)';
+const nameOf = (pid) => S().current?.players.find((p) => p.id === pid)?.name || 'Player';
+const colorOf = (pid, game) => (game || S().current)?.players.find((p) => p.id === pid)?.color || 'var(--ink2)';
 const ICON_SEAL = '<svg class="seal" viewBox="0 0 62 62" aria-hidden="true"><path d="M31 2l6 4 7-1 4 6 7 3-1 7 4 6-4 6 1 7-7 3-4 6-7-1-6 4-6-4-7 1-4-6-7-3 1-7-4-6 4-6-1-7 7-3 4-6 7 1z" fill="#A61E16"/><circle cx="31" cy="31" r="18" fill="none" stroke="#7E140E" stroke-width="2"/><rect x="28" y="15" width="6" height="3" fill="#7E140E"/><circle cx="31" cy="32" r="11" fill="none" stroke="#7E140E" stroke-width="2.4"/><rect x="30" y="25" width="2.4" height="8" fill="#7E140E"/><rect x="30" y="31" width="7" height="2.4" fill="#7E140E"/></svg>';
-const sw = (key, text, on, info) => `<button class="sw" data-v="toggle" data-k="${key}">${esc(text)}${info ? `<span class="i" data-v="info" data-k="${key}">i</span>` : ''}<span class="tog${on ? ' on' : ''}"></span></button>`;
+const sw = (key, text, on) => `<button class="sw" data-v="toggle" data-k="${key}">${esc(text)}<span class="tog${on ? ' on' : ''}"></span></button>`;
 const INFO = {
-  home: 'Only tasks the source marks as possible at home (its "hometasking" flag).',
+  home: 'Only tasks the source marks as possible at home.',
   skipPlayed: 'Leave out tasks you have already played in an earlier game.',
   rotate: 'Each task has a Taskmaster who judges and does not score. It passes to the next player every task.',
   secret: 'Pass the phone: each player reads the task alone before anyone starts.',
   custom: 'Include tasks you wrote yourself.',
 };
+const INFO_LABEL = { home: 'Home-friendly', skipPlayed: 'Skip played', rotate: 'Rotate Taskmaster', secret: 'Secret reading', custom: 'My custom tasks' };
 let msg = '';
 let showInfo = null;
 let timer = { len: 120, left: 120, run: false, id: null };
 
 // ---------- setup ----------
+// Setup: a box per player to type a name, each with a random color you can change.
 function setup() {
-  return S().setup || C.store.put('setup', { players: S().players.map((p) => p.id), settings: { ...DEFAULT_SETTINGS } });
+  let st = S().setup;
+  if (!st || !Array.isArray(st.names)) {
+    const cols = shuffle(COLORS);
+    st = C.store.put('setup', { names: [0, 1, 2, 3].map((i) => ({ name: '', color: cols[i] })), settings: { ...DEFAULT_SETTINGS, ...(st?.settings || {}) } });
+  }
+  if (Array.isArray(st.settings.types)) st.settings.types = Object.fromEntries(st.settings.types.map((k) => [k, 'in']));
+  return st;
 }
 const candidates = () => pool(C.db.tasks, setup().settings, C.store, C.customTasks());
 
@@ -33,13 +41,15 @@ function setupHtml() {
   const s = st.settings;
   const n = candidates().length;
   const resume = S().current ? '<button class="resume" data-v="resume">GAME IN PROGRESS<span>RESUME ›</span></button>' : '';
+  const tstate = (k) => s.types[k] || '';
   return `<div class="body">${resume}
-    <div class="blk"><div class="sec cap">Players</div><div class="pl">${S().players.map((p) => `<button class="pchip${st.players.includes(p.id) ? '' : ' off'}" style="background:${p.color}" data-v="player" data-id="${p.id}">${esc(p.name)}</button>`).join('')}<button class="pchip add" data-v="players">+ ADD</button></div></div>
-    <div class="blk"><div class="sec cap">Tasks</div><div class="stepper"><button data-v="count" data-d="-1" aria-label="Fewer">−</button><div class="n">${s.count}</div><button data-v="count" data-d="1" aria-label="More">+</button></div></div>
-    <div class="blk"><div class="sec cap">Types · none picked = any</div><div class="types">${['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework'].map((k) => `<button class="${s.types.includes(k) ? 'on' : ''}" data-v="type" data-k="${k}">${label(k)}</button>`).join('')}</div></div>
-    <div class="sws">${sw('home', 'Home-friendly', s.home, 1)}${sw('skipPlayed', 'Skip played', s.skipPlayed, 1)}${sw('rotate', 'Rotate Taskmaster', s.rotate, 1)}${sw('secret', 'Secret reading', s.secret, 1)}${sw('custom', 'My custom tasks', s.custom, 1)}</div>
+    <div class="blk"><div class="sec cap">Players<span class="mini"><button data-v="pcount" data-d="-1" aria-label="Fewer players">−</button><b>${st.names.length}</b><button data-v="pcount" data-d="1" aria-label="More players">+</button></span></div>
+      <div class="names">${st.names.map((p, i) => `<div class="nbox"><button class="swatch" style="background:${p.color}" data-v="pickColor" data-i="${i}" aria-label="Color"></button><input data-name="${i}" value="${esc(p.name)}" placeholder="Player ${i + 1}" maxlength="14" autocomplete="off" enterkeyhint="next"></div>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Tasks<span class="mini"><button data-v="count" data-d="-1" aria-label="Fewer tasks">−</button><b>${s.count}</b><button data-v="count" data-d="1" aria-label="More tasks">+</button></span></div></div>
+    <div class="blk"><div class="sec cap">Types · tap to include, again to leave out</div><div class="types">${['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework'].map((k) => `<button class="${tstate(k) === 'in' ? 'on' : tstate(k) === 'out' ? 'out' : ''}" data-v="type" data-k="${k}">${tstate(k) === 'out' ? 'NO ' : ''}${label(k)}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Options<button class="ii" data-v="info" aria-label="What these mean">i</button></div><div class="sws">${sw('home', 'Home-friendly', s.home)}${sw('skipPlayed', 'Skip played', s.skipPlayed)}${sw('rotate', 'Rotate Taskmaster', s.rotate)}${sw('secret', 'Secret reading', s.secret)}${sw('custom', 'My custom tasks', s.custom)}</div></div>
   </div>
-  <div class="act"><div class="msg">${esc(msg || (n < s.count ? `Only ${n} task${n === 1 ? '' : 's'} match these options` : ''))}</div><button class="btn${st.players.length < 2 || n < 1 ? ' dis' : ''}" data-v="pick">PICK ${Math.min(s.count, n)} TASK${Math.min(s.count, n) === 1 ? '' : 'S'}</button></div>`;
+  <div class="act"><div class="msg">${esc(msg || (n < s.count ? `Only ${n} task${n === 1 ? '' : 's'} match these options` : ''))}</div><button class="btn${n < 1 ? ' dis' : ''}" data-v="pick">PICK ${Math.min(s.count, n)} TASK${Math.min(s.count, n) === 1 ? '' : 'S'}</button></div>`;
 }
 
 function previewHtml() {
@@ -184,15 +194,17 @@ function tick() {
   if (!timer.left) { clearInterval(timer.id); timer.run = false; msg = "Time's up"; navigator.vibrate?.(400); C.render(); }
 }
 
-// ---------- players sheet ----------
+// ---------- color picker ----------
 export function playersSheet() {
-  return `<div class="dim" data-v="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Players</div>
-    <form class="namebox" data-v="addPlayerForm"><input id="pname" maxlength="16" placeholder="Name" autocomplete="off" enterkeyhint="done"><button type="submit">ADD</button></form>
-    ${S().players.map((p) => `<div class="prm"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><button data-v="removePlayer" data-id="${p.id}">REMOVE</button></div>`).join('')}</div>`;
+  const st = setup(); const i = C.ui.colorFor;
+  if (i == null || !st.names[i]) return '';
+  const used = st.names.filter((_, k) => k !== i).map((p) => p.color);
+  return `<div class="dim" data-v="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Color for ${esc(st.names[i].name || `Player ${i + 1}`)}</div>
+    <div class="colors">${COLORS.map((c) => `<button style="background:${c}" class="${st.names[i].color === c ? 'on' : ''}${used.includes(c) ? ' used' : ''}" data-v="setColor" data-c="${c}" aria-label="Color"></button>`).join('')}</div></div>`;
 }
 
 export function infoSheet() {
-  return showInfo ? `<div class="dim" data-v="closeInfo"></div><div class="sheet"><div class="grab"></div><p style="font-size:16px;line-height:1.4">${esc(INFO[showInfo])}</p></div>` : '';
+  return showInfo ? `<div class="dim" data-v="closeInfo"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Options</div><div class="itab">${Object.entries(INFO).map(([k, v]) => `<div><b>${esc(INFO_LABEL[k])}</b><span>${esc(v)}</span></div>`).join('')}</div></div>` : '';
 }
 
 export function confirmHtml() {
@@ -245,18 +257,22 @@ export function handle(el, e) {
   if (v !== 'clock' && v !== 'preset') msg = '';
   switch (v) {
     // setup
-    case 'player': { const s = setup(); const id = el.dataset.id; s.players = s.players.includes(id) ? s.players.filter((x) => x !== id) : [...s.players, id]; C.store.put('setup', s); break; }
-    case 'players': C.ui.sheetV = 'players'; break;
+    case 'pcount': {
+      const st = setup(); const d = Number(el.dataset.d);
+      if (d > 0 && st.names.length < 8) { const used = st.names.map((p) => p.color); st.names.push({ name: '', color: shuffle(COLORS.filter((c) => !used.includes(c)))[0] }); }
+      if (d < 0 && st.names.length > 2) st.names.pop();
+      C.store.put('setup', st); break;
+    }
+    case 'pickColor': C.ui.colorFor = Number(el.dataset.i); C.ui.sheetV = 'players'; break;
+    case 'setColor': { const st = setup(); const i = C.ui.colorFor; const c = el.dataset.c; const other = st.names.findIndex((p, k) => k !== i && p.color === c); if (other >= 0) st.names[other].color = st.names[i].color; st.names[i].color = c; C.store.put('setup', st); C.ui.sheetV = null; break; }
     case 'closeSheet': C.ui.sheetV = null; break;
-    case 'removePlayer': { const id = el.dataset.id; C.store.put('players', S().players.filter((p) => p.id !== id)); const s = setup(); s.players = s.players.filter((x) => x !== id); C.store.put('setup', s); break; }
     case 'count': { const s = setup(); s.settings.count = Math.min(20, Math.max(1, s.settings.count + Number(el.dataset.d))); C.store.put('setup', s); break; }
-    case 'type': { const s = setup(); const k = el.dataset.k; s.settings.types = s.settings.types.includes(k) ? s.settings.types.filter((x) => x !== k) : [...s.settings.types, k]; C.store.put('setup', s); break; }
-    case 'info': e.stopPropagation(); showInfo = el.dataset.k; break;
+    case 'type': { const s = setup(); const k = el.dataset.k; const cur = s.settings.types[k]; if (!cur) s.settings.types[k] = 'in'; else if (cur === 'in') s.settings.types[k] = 'out'; else delete s.settings.types[k]; C.store.put('setup', s); break; }
+    case 'info': showInfo = 'options'; break;
     case 'closeInfo': showInfo = null; break;
-    case 'toggle': { if (e.target.closest('.i')) return; const s = setup(); s.settings[el.dataset.k] = !s.settings[el.dataset.k]; C.store.put('setup', s); break; }
+    case 'toggle': { const s = setup(); s.settings[el.dataset.k] = !s.settings[el.dataset.k]; C.store.put('setup', s); break; }
     case 'pick': {
-      const s = setup(); const c = candidates();
-      if (s.players.length < 2) { msg = 'Pick at least 2 players'; break; }
+      const c = candidates(); const s = setup();
       if (!c.length) { msg = 'No tasks match. Loosen the options'; break; }
       C.ui.preview = pickTasks(c, s.settings.count); C.ui.playView = 'preview'; C.log('pick', C.ui.preview.join(','));
       break;
@@ -265,7 +281,7 @@ export function handle(el, e) {
     case 'swap': { const before = C.ui.preview; C.ui.preview = swapTask(before, Number(el.dataset.i), candidates()); if (before === C.ui.preview) msg = 'No other tasks match'; break; }
     case 'lock': {
       const s = setup();
-      const players = s.players.map((id) => S().players.find((p) => p.id === id)).filter(Boolean);
+      const players = playersFromNames(s.names);
       const ng = { id: uid(), started: Date.now(), players, settings: { ...s.settings }, taskIds: [...C.ui.preview], cur: 0, results: [], phase: 'envelope' };
       enterTask(ng); C.ui.playView = null; C.ui.preview = null; saveGame(ng); C.log('lock', ng.id);
       break;
@@ -348,17 +364,13 @@ export function handle(el, e) {
   return false;
 }
 
-export function handleSubmit(form) {
-  if (form.dataset.v !== 'addPlayerForm') return false;
-  const name = form.querySelector('#pname').value.trim();
-  if (!name) return true;
-  const used = S().players.map((p) => p.color);
-  const color = COLORS.find((c) => !used.includes(c)) || COLORS[S().players.length % COLORS.length];
-  const p = { id: uid(), name, color };
-  C.store.put('players', [...S().players, p]);
-  const s = setup(); s.players = [...s.players, p.id]; C.store.put('setup', s);
-  C.log('player-add', p.id);
-  return true;
+export function handleSubmit() { return false; }
+
+// Typing a player's name saves as you go, without redrawing the screen.
+export function handleNameInput(el) {
+  const st = setup(); const i = Number(el.dataset.name);
+  if (!st.names[i]) return;
+  st.names[i].name = el.value; C.store.put('setup', st);
 }
 
 export const timerRunning = () => timer.run;

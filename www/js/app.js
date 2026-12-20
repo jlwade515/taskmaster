@@ -1,6 +1,6 @@
 import { createStore } from './store.js';
-import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, FLAGS, label } from './lib.js';
-import { initViews, playHtml, playTitle, playersSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit } from './views.js';
+import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT } from './lib.js';
+import { initViews, playHtml, playTitle, playersSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput } from './views.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
@@ -12,10 +12,10 @@ const trace = [];
 const log = (a, d) => { trace.push([new Date().toISOString().slice(11, 19), a, d ?? '']); if (trace.length > 200) trace.shift(); };
 
 // ---------- ui state (survives reload) ----------
-let ui = { tab: 'library', filter: 'all', query: '', theme: 'auto' };
+let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], query: '', theme: 'auto' };
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
 // Dialogs and sheets never reopen by themselves after a reload.
-for (const k of ['confirm', 'sheetV']) delete ui[k];
+for (const k of ['confirm', 'sheetV', 'filter']) delete ui[k];
 const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
 
 let db = { tasks: [], shows: [], source: null };
@@ -30,23 +30,29 @@ const ICON = {
   mark: '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="10" y="1" width="6" height="3" fill="currentColor"/><circle cx="13" cy="15" r="10" fill="currentColor"/><circle cx="13" cy="15" r="7" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="12" y="9" width="2" height="7" fill="var(--bg)"/><rect x="12" y="14" width="5" height="2" fill="var(--accent)"/></svg>',
   back: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>',
   menu: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="2.2" fill="currentColor"/><rect x="2" y="9" width="16" height="2.2" fill="currentColor"/><rect x="2" y="14" width="16" height="2.2" fill="currentColor"/></svg>',
+  filter: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="2" fill="currentColor"/><rect x="5" y="8" width="8" height="2" fill="currentColor"/><rect x="7.5" y="13" width="3" height="2" fill="currentColor"/></svg>',
   search: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11.5" y="11" width="2.4" height="6" transform="rotate(-45 12.7 14)" fill="currentColor"/></svg>',
   library: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="3" width="16" height="3" fill="currentColor"/><rect x="3" y="9.5" width="16" height="3" fill="currentColor"/><rect x="3" y="16" width="16" height="3" fill="currentColor"/></svg>',
   play: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3l13 8-13 8z" fill="currentColor"/></svg>',
   data: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="12" width="4" height="7" fill="currentColor"/><rect x="9" y="7" width="4" height="12" fill="currentColor"/><rect x="15" y="3" width="4" height="16" fill="currentColor"/></svg>',
 };
 
-const SEG = [['all', 'ALL'], ['fav', '★'], ['prize', 'PRIZE'], ['live', 'LIVE']];
-const MORE_FORMATS = ['filmed', 'homework'];
-const segLabel = () => (SEG.some(([k]) => k === ui.filter) ? 'MORE ▾'
-  : `${ui.filter === 'hidden' ? 'HIDDEN' : ui.filter.startsWith('show:') ? (db.shows.find((s) => `show:${s.id}` === ui.filter)?.code || 'SHOW') : label(ui.filter)} ▾`);
+const SCOPES = [['all', 'ALL'], ['fav', '★'], ['mine', 'MINE'], ['hidden', 'HIDDEN']];
+const FMTS = ['prize', 'filmed', 'live', 'homework'];
+const TYPES = INFO_TYPE.map(([k]) => k);
+const activeLabel = () => {
+  const bits = [ui.scope !== 'all' ? (ui.scope === 'fav' ? '★' : ui.scope.toUpperCase()) : null, ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.name : null, ...ui.fmt.map(label), ...ui.types.map((k) => TYPE_SHORT[k] || label(k))].filter(Boolean);
+  return bits.length ? ` · ${esc(bits.join(', '))}` : '';
+};
+const filtersOn = () => ui.fmt.length || ui.types.length || ui.show != null;
+const ii = (k) => `<button class="ii" data-act="info" data-k="${k}" aria-label="What these mean">i</button>`;
 
 function refilter() { shown = filterTasks(libTasks(), ui, store); limit = PAGE; }
 const findTask = (id) => (typeof id === 'string' ? custom.find((t) => t.id === id) : db.tasks.find((t) => t.id === id));
 
 function rowHtml(t) {
   const played = store.timesPlayed(t.id);
-  const hiddenView = ui.filter === 'hidden';
+  const hiddenView = ui.scope === 'hidden';
   const chips = [
     played ? `<span class="chip used">PLAYED ${played}×</span>` : '',
     t.where ? `<span class="chip show">${esc(t.where)}</span>` : '',
@@ -60,12 +66,15 @@ function rowHtml(t) {
 
 function libraryHtml() {
   const n = shown.length;
-  const noun = `${ui.filter === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
+  const noun = `${ui.scope === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
+  const showCode = ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.code : null;
+  const hiddenN = Object.keys(store.state.hidden).length;
+  const nOn = ui.fmt.length + ui.types.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
+  const ph = ui.scope === 'hidden' ? `${hiddenN} hidden task${hiddenN === 1 ? '' : 's'}` : `${libTasks().length.toLocaleString()} tasks`;
   return `
-    <div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ui.filter === 'hidden' ? `${Object.keys(store.state.hidden).length} hidden` : libTasks().length.toLocaleString()} task${ui.filter === 'hidden' && Object.keys(store.state.hidden).length === 1 ? '' : 's'}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}</div>
-    <div class="seg">${SEG.map(([k, l]) => `<button class="${ui.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}<button class="${SEG.some(([k]) => k === ui.filter) ? '' : 'on'}" data-act="more">${esc(segLabel())}</button></div>
-    <div class="count cap">${n.toLocaleString()} ${noun}</div>
-    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.filter === 'hidden' ? 'Nothing hidden.' : ui.filter === 'fav' ? 'No favorites yet. Tap ☆ on a task.' : 'No tasks match.'}</div>` : ''}</div>`;
+    <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn${nOn ? ' on' : ''}" data-act="filters" aria-label="Filters">${ICON.filter}${nOn ? `<span>${nOn}</span>` : ''}</button></div></div>
+    <div class="count cap"><span>${n.toLocaleString()} ${noun}${activeLabel()}</span>${filtersOn() || ui.scope !== 'all' ? '<button class="clearf" data-act="clearFilters">CLEAR</button>' : ''}</div>
+    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Tap ☆ on a task.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
 }
 
 function taskSheet(t) {
@@ -85,14 +94,27 @@ function taskSheet(t) {
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : '<div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div>'}</div>`;
 }
 
-function moreSheet() {
-  const hiddenN = Object.keys(store.state.hidden).length;
-  const opt = (k, l) => `<button class="${ui.filter === k ? 'on' : ''}" data-filter="${k}">${esc(l)}</button>`;
+function filtersDrop() {
+  const opt = (attr, k, l, on) => `<button class="${on ? 'on' : ''}" data-${attr}="${k}">${esc(l)}</button>`;
+  return `<div class="dim" data-act="close"></div><div class="drop">
+    <div class="sec cap">Show me</div><div class="opts o4">${SCOPES.map(([k, l]) => opt('scope', k, l, ui.scope === k)).join('')}</div>
+    <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => opt('fmt', k, label(k), ui.fmt.includes(k))).join('')}</div>
+    <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => opt('type', k, TYPE_SHORT[k] || label(k), ui.types.includes(k))).join('')}</div>
+    <div class="sec cap">Show</div><div class="opts o5">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
+    <div class="two"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE</button></div></div>`;
+}
+
+function showsSheet() {
   return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
-    <div class="sec cap">Format</div><div class="opts">${MORE_FORMATS.map((k) => opt(k, label(k))).join('')}${opt('home', 'HOME-FRIENDLY')}</div>
-    <div class="sec cap">Type</div><div class="opts">${FLAGS.map((k) => opt(k, label(k))).join('')}</div>
-    <div class="sec cap">Show</div><div class="opts">${db.shows.map((s) => opt(`show:${s.id}`, s.code)).join('')}</div>
-    <div class="sec cap">Yours</div><div class="opts">${opt('mine', `MINE (${custom.length})`)}${opt('hidden', `HIDDEN (${hiddenN})`)}</div></div>`;
+    <div class="sec cap">Show</div><div class="opts"><button class="${ui.show == null ? 'on' : ''}" data-show="">ALL SHOWS</button>${db.shows.map((x) => `<button class="${String(ui.show) === String(x.id) ? 'on' : ''}" data-show="${x.id}">${esc(x.code)}</button>`).join('')}</div>
+    <div class="credit" style="text-align:left;line-height:1.6">${db.shows.map((x) => `<b>${esc(x.code)}</b> ${esc(x.name)}`).join(' · ')}</div></div>`;
+}
+
+function infoTable(rows) {
+  return `<div class="itab">${rows.map(([k, v]) => `<div><b>${esc(TYPE_SHORT[k] || label(k))}</b><span>${esc(v)}</span></div>`).join('')}</div>`;
+}
+function libInfoSheet(k) {
+  return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div><div class="sec cap">${k === 'format' ? 'Format' : 'Type'}</div>${infoTable(k === 'format' ? INFO_FORMAT : INFO_TYPE)}</div>`;
 }
 
 function menuSheet() {
@@ -130,7 +152,7 @@ function render() {
     <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : ICON.mark}<span class="t">${esc(title)}</span>${ui.tab === 'library' && !ui.editor ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
-    ${t ? taskSheet(t) : sheet?.kind === 'more' ? moreSheet() : sheet?.kind === 'menu' ? menuSheet() : ''}
+    ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
     ${ui.sheetV === 'players' ? playersSheet() : ''}${infoSheet()}${confirmHtml()}
     ${toast ? `<div class="toast"><span>${esc(toast.text)}</span><button data-act="undo">UNDO</button></div>` : ''}`;
   watchSentinel();
@@ -160,7 +182,7 @@ function updateRow(id) {
 
 $app.addEventListener('click', async (e) => {
   const vEl = e.target.closest('[data-v]');
-  if (vEl && !e.target.closest('[data-act],[data-tab],[data-filter],[data-open]')?.contains(vEl)) {
+  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open]')?.contains(vEl)) {
     if (vEl.tagName === 'FORM') return;
     if (toast) toast = null;
     const handled = handle(vEl, e);
@@ -169,29 +191,37 @@ $app.addEventListener('click', async (e) => {
   }
   const th = e.target.closest('[data-theme-set]');
   if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
-  const el = e.target.closest('[data-act],[data-tab],[data-filter],[data-open]');
+  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open]');
   if (!el) return;
   const id = /^c/.test(el.dataset.id || '') ? el.dataset.id : Number(el.dataset.id);
   if (toast && el.dataset.act !== 'undo') toast = null;
   if (el.dataset.tab) { ui.tab = el.dataset.tab; sheet = null; saveUi(); log('tab', ui.tab); return render(); }
-  if (el.dataset.filter) { ui.filter = el.dataset.filter; sheet = null; saveUi(); refilter(); log('filter', ui.filter); render(); document.getElementById('list')?.scrollTo(0, 0); return; }
+  const tog = (arr, k) => (arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k]);
+  const refresh = (what) => { if (sheet?.kind !== 'filters') sheet = null; saveUi(); refilter(); log('filter', what); render(); document.getElementById('list')?.scrollTo(0, 0); };
+  if (el.dataset.scope) { ui.scope = el.dataset.scope; return refresh(`scope:${ui.scope}`); }
+  if (el.dataset.fmt) { ui.fmt = tog(ui.fmt, el.dataset.fmt); return refresh(`fmt:${ui.fmt}`); }
+  if (el.dataset.type) { ui.types = tog(ui.types, el.dataset.type); return refresh(`type:${ui.types}`); }
+  if (el.dataset.show !== undefined) { ui.show = el.dataset.show === '' ? null : Number(el.dataset.show); return refresh(`show:${ui.show}`); }
   switch (el.dataset.act) {
     case 'fav': {
       const on = store.toggleFav(id); log('fav', `${id}:${on}`);
-      if (ui.filter === 'fav') { refilter(); return render(); }
+      if (ui.scope === 'fav') { refilter(); return render(); }
       if (sheet) return render();
       return updateRow(id);
     }
-    case 'hide': store.toggleHidden(id); log('hide', id); toast = { text: 'Hidden. Find it under More ▾ Hidden.', undo: id }; sheet = null; refilter(); return render();
+    case 'hide': store.toggleHidden(id); log('hide', id); toast = { text: 'Hidden. Find it under HIDDEN.', undo: id }; sheet = null; refilter(); return render();
     case 'unhide': store.toggleHidden(id); log('unhide', id); sheet = null; refilter(); return render();
     case 'undo': if (toast?.undo) { store.toggleHidden(toast.undo); log('undo-hide', toast.undo); } toast = null; refilter(); return render();
-    case 'more': sheet = { kind: 'more' }; return render();
+    case 'shows': sheet = { kind: 'shows' }; return render();
+    case 'info': sheet = { kind: 'info', k: el.dataset.k, back: sheet?.kind === 'filters' }; return render();
+    case 'filters': sheet = sheet?.kind === 'filters' ? null : { kind: 'filters' }; return render();
+    case 'clearFilters': ui.fmt = []; ui.types = []; ui.show = null; ui.scope = 'all'; saveUi(); refilter(); return render();
     case 'newTask': ui.editor = { text: '', types: [], home: true }; return render();
     case 'cancelEditor': ui.editor = null; return render();
     case 'toSetup': ui.playView = 'setup'; return render();
     case 'toSetupPick': ui.playView = null; ui.preview = null; return render();
     case 'menu': sheet = { kind: 'menu' }; return render();
-    case 'close': sheet = null; return render();
+    case 'close': sheet = sheet?.kind === 'info' && sheet.back ? { kind: 'filters' } : null; return render();
     case 'clear': ui.query = ''; saveUi(); refilter(); render(); return document.getElementById('q')?.focus();
     case 'debug': {
       const info = JSON.stringify({ app: 'taskmaster', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
@@ -203,11 +233,19 @@ $app.addEventListener('click', async (e) => {
   }
 });
 
+$app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.target.dataset?.name == null) return;
+  e.preventDefault();
+  const next = document.querySelector(`[data-name="${Number(e.target.dataset.name) + 1}"]`);
+  if (next) next.focus(); else e.target.blur();
+});
+
 $app.addEventListener('submit', (e) => { e.preventDefault(); if (handleSubmit(e.target)) { render(); document.getElementById('pname')?.focus(); } });
 
 let qTimer;
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'ctext' && ui.editor) { ui.editor.text = e.target.value; saveUi(); return; }
+  if (e.target.dataset.name != null) { handleNameInput(e.target); return; }
   if (e.target.id !== 'q') return;
   ui.query = e.target.value;
   clearTimeout(qTimer);

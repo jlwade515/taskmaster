@@ -18,22 +18,43 @@ export function prepare(data) {
   return { tasks, shows: data.shows, source: data.source };
 }
 
-// filter: 'all' | 'fav' | 'hidden' | a format | a flag | 'home' | 'show:<id>'
-export function filterTasks(tasks, { filter = 'all', query = '' }, store) {
+// scope: 'all' | 'fav' | 'mine' | 'hidden'. Within Format or Type, any picked one matches;
+// Format and Type and Show must all match. 'home' counts as a type.
+export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], query = '' }, store) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     const hidden = store.isHidden(t.id);
-    if (filter === 'hidden') { if (!hidden) return false; }
+    if (scope === 'hidden') { if (!hidden) return false; }
     else if (hidden) return false;
-    if (filter === 'fav' && !store.isFav(t.id)) return false;
-    if (filter === 'mine' && !t.custom) return false;
-    if (FORMATS.includes(filter) && t.format !== filter) return false;
-    if (FLAGS.includes(filter) && !t.flags.includes(filter)) return false;
-    if (filter === 'home' && !t.home) return false;
-    if (filter.startsWith('show:') && String(t.show) !== filter.slice(5)) return false;
+    if (scope === 'fav' && !store.isFav(t.id)) return false;
+    if (scope === 'mine' && !t.custom) return false;
+    if (show != null && String(t.show) !== String(show)) return false;
+    if (fmt.length && !fmt.includes(t.format)) return false;
+    if (types.length && !types.some((k) => (k === 'home' ? t.home : t.flags.includes(k)))) return false;
     return words.every((w) => t.hay.includes(w));
   }).map((t, i) => [t, rank(t, query.toLowerCase().trim(), i)]).sort((a, b) => a[1] - b[1]).map(([t]) => t);
 }
+
+// Plain-English meanings, shown behind the ⓘ buttons. From the source's own field definitions.
+export const INFO_FORMAT = [
+  ['prize', 'Everyone brings in an item. The Taskmaster ranks them; the winner takes them all.'],
+  ['filmed', 'Done ahead of time at the Taskmaster house or on location, shown on video.'],
+  ['live', 'Done in the studio in front of the audience, usually last in an episode.'],
+  ['homework', 'Done at home or elsewhere before the show, then shown in the studio.'],
+];
+export const INFO_TYPE = [
+  ['team', 'Players work in teams.'],
+  ['solo', 'Everyone does it on their own.'],
+  ['creative', 'Making, writing or performing something.'],
+  ['mental', 'Thinking, guessing, puzzles or timing.'],
+  ['physical', 'Moving, throwing, building, speed.'],
+  ['social', 'Dealing with other people.'],
+  ['split', 'Players are split between two completely different tasks.'],
+  ['special', 'Only one player is asked to do it.'],
+  ['tiebreak', 'Used on the show to settle a tie.'],
+  ['home', 'The source marks it as possible at home.'],
+];
+export const TYPE_SHORT = { tiebreak: 'TIE-BREAK', home: 'HOME' };
 
 // Search order: exact phrase in the task text, then in the title, then anything else; show order within each.
 function rank(t, q, i) {

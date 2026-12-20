@@ -37,19 +37,22 @@ test('hidden tasks leave every list except Hidden; favorites filter works', asyn
   const s = await fresh();
   const t = find(/^Bring in the best drinking vessel/);
   s.toggleFav(t.id);
-  assert.deepEqual(filterTasks(tasks, { filter: 'fav' }, s).map((x) => x.id), [t.id]);
+  assert.deepEqual(filterTasks(tasks, { scope: 'fav' }, s).map((x) => x.id), [t.id]);
   s.toggleHidden(t.id);
-  assert.equal(filterTasks(tasks, { filter: 'all' }, s).some((x) => x.id === t.id), false);
-  assert.equal(filterTasks(tasks, { filter: 'prize' }, s).some((x) => x.id === t.id), false);
-  assert.deepEqual(filterTasks(tasks, { filter: 'hidden' }, s).map((x) => x.id), [t.id]);
-  assert.equal(filterTasks(tasks, { filter: 'fav' }, s).length, 0);
+  assert.equal(filterTasks(tasks, { scope: 'all' }, s).some((x) => x.id === t.id), false);
+  assert.equal(filterTasks(tasks, { fmt: ['prize'] }, s).some((x) => x.id === t.id), false);
+  assert.deepEqual(filterTasks(tasks, { scope: 'hidden' }, s).map((x) => x.id), [t.id]);
+  assert.equal(filterTasks(tasks, { scope: 'fav' }, s).length, 0);
 });
 
 test('format, flag and home-friendly filters', async () => {
   const s = await fresh();
-  assert.ok(filterTasks(tasks, { filter: 'live' }, s).every((t) => t.format === 'live'));
-  assert.ok(filterTasks(tasks, { filter: 'team' }, s).every((t) => t.flags.includes('team')));
-  assert.equal(filterTasks(tasks, { filter: 'home' }, s).length, tasks.filter((t) => t.home).length);
+  assert.ok(filterTasks(tasks, { fmt: ['live'] }, s).every((t) => t.format === 'live'));
+  assert.ok(filterTasks(tasks, { types: ['team'] }, s).every((t) => t.flags.includes('team')));
+  assert.equal(filterTasks(tasks, { types: ['home'] }, s).length, tasks.filter((t) => t.home).length);
+  const both = filterTasks(tasks, { fmt: ['prize', 'live'], types: ['home'] }, s);
+  assert.ok(both.length > 0 && both.every((t) => ['prize', 'live'].includes(t.format) && t.home));
+  assert.ok(filterTasks(tasks, { show: 1 }, s).every((t) => t.show === 1));
 });
 
 test('chips and dates read as designed', () => {

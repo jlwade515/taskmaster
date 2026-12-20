@@ -31,16 +31,21 @@ try:
     # hide again, check fav cleared, more sheet -> hidden
     pg.locator('.row .q').first.tap(); pg.locator('.sheet [data-act=hide]').tap(); pg.wait_for_timeout(100)
     pg.locator('.clr').tap(); pg.wait_for_timeout(300)
-    pg.locator('[data-act=more]').tap(); pg.wait_for_selector('.sheet'); shot(pg,'05_more')
-    pg.locator('.sheet [data-filter=hidden]').tap(); pg.wait_for_timeout(200); shot(pg,'06_hidden_view')
-    print('hidden view:',pg.inner_text('.count'),'| seg:',pg.locator('.seg button.on').inner_text())
+    pg.locator('[data-act=filters]').tap(); pg.wait_for_selector('.drop')
+    pg.locator('.drop [data-fmt=live]').tap(); pg.locator('.drop [data-type=home]').tap(); pg.wait_for_timeout(200); shot(pg,'05_filters'); print('live+home:',pg.inner_text('.count'))
+    pg.locator('.drop [data-act=info][data-k=format]').tap(); pg.wait_for_selector('.sheet'); shot(pg,'05b_info'); pg.locator('.dim').tap(position={'x':200,'y':40}); pg.wait_for_selector('.drop'); print('back to drop: ok')
+    pg.locator('.drop [data-show="4"]').tap(); pg.wait_for_timeout(200); print('NO live+home:',pg.inner_text('.count'))
+    pg.locator('.drop [data-act=close]').last.tap(); pg.wait_for_timeout(200); shot(pg,'05c_closed'); print('badge:',pg.inner_text('.fbtn'))
+    pg.locator('[data-act=clearFilters]').tap(); pg.wait_for_timeout(200); print('cleared:',pg.inner_text('.count'))
+    pg.locator('[data-act=filters]').tap(); pg.locator('.drop [data-scope=hidden]').tap(); pg.locator('.drop [data-act=close]').last.tap(); pg.wait_for_timeout(200); shot(pg,'06_hidden_view')
+    print('hidden view:',pg.inner_text('.count'))
     # reload persistence
     pg.reload(); pg.wait_for_selector('.count'); pg.wait_for_timeout(300)
-    print('after reload:',pg.inner_text('.count'),'| filter kept:',pg.locator('.seg button.on').inner_text())
+    print('after reload:',pg.inner_text('.count'))
     pg.locator('.restore').first.tap(); pg.wait_for_timeout(200); print('after show again:',pg.inner_text('.count'))
     # fav filter
-    pg.locator('[data-filter=fav]').tap(); pg.wait_for_timeout(200); print('fav view:',pg.inner_text('.count'))
-    pg.locator('[data-filter=all]').tap()
+    pg.locator('[data-act=filters]').tap(); pg.locator('.drop [data-scope=fav]').tap(); pg.locator('.drop [data-act=close]').last.tap(); pg.wait_for_timeout(200); print('fav view:',pg.inner_text('.count'))
+    pg.locator('[data-act=clearFilters]').tap()
     # long brief / special task sheet; dark mode
     pg.fill('#q','watermelon'); pg.wait_for_timeout(400); pg.locator('.row .q').first.tap(); pg.wait_for_selector('.sheet'); shot(pg,'07_sheet_multi')
     pg.locator('.dim').tap(position={'x':200,'y':40}); pg.locator('[data-act=menu]').tap(); pg.locator('[data-theme-set=dark]').tap(); pg.locator('[data-act=close]').first.tap(position={'x':200,'y':40}); pg.wait_for_timeout(200); shot(pg,'08_dark')
