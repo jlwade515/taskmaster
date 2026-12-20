@@ -18,7 +18,9 @@ async function api(params) {
   const url = `${API}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`;
   for (let i = 0; i < 5; i++) {
     const res = await fetch(url, { headers: { 'User-Agent': UA } });
-    if (res.ok) return res.json();
+    const body = await res.text();
+    if (res.ok) { try { return JSON.parse(body); } catch { console.error(`Not JSON (${res.status}): ${body.slice(0, 300)}`); } }
+    else console.error(`HTTP ${res.status} ${res.statusText}: ${body.slice(0, 300).replace(/\s+/g, ' ')}`);
     await sleep(2000 * (i + 1));
   }
   throw new Error(`API failed: ${url}`);
