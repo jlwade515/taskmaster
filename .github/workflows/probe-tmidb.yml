@@ -16,8 +16,10 @@ jobs:
           file tmidb.zip
           unzip -o -q tmidb.zip -d db && ls -la db
           F=$(ls db/*.sql | head -1)
-          echo "--- tables"; grep -n "CREATE TABLE" db/*.sql
-          echo "--- columns of task-like tables"; awk '/CREATE TABLE/{p=($0 ~ /task|episode|series|attempt|tag|type|categor/)} p' db/*.sql | head -150
-          echo "--- inserts per table"; grep -o "INSERT INTO \`[a-z_]*\`" db/*.sql | sort | uniq -c
-          echo "--- sample task insert"; grep -m1 -o "INSERT INTO \`tasks\`.\{0,1500\}" db/*.sql || true
-          echo "--- newest dates"; grep -o "20[0-9][0-9]-[01][0-9]-[0-3][0-9]" db/*.sql | sort | tail -3
+          for T in tasks task_briefs shows seasons episodes master_tasks; do
+            echo "===== $T"; F=db/tmidb_table_$T.sql
+            awk '/CREATE TABLE/{p=1} p{print} /ENGINE=/{exit}' $F
+            echo "rows: $(grep -c '^(' $F)"
+            grep -m3 '^(' $F | cut -c1-700
+          done
+          echo "--- newest dates"; grep -oh "20[0-9][0-9]-[01][0-9]-[0-3][0-9]" db/tmidb_table_episodes.sql | sort | tail -3
