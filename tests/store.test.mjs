@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createStore } from '../www/js/store.js';
+
+const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+
+test('favorite and hide persist across reloads', async () => {
+  const local = mem(); let t = 1;
+  const a = createStore({ local, prefs: null, now: () => t++ }); await a.load();
+  a.toggleFav('t1'); a.toggleHidden('t2');
+  const b = createStore({ local, prefs: null }); await b.load();
+  assert.equal(b.isFav('t1'), true); assert.equal(b.isHidden('t2'), true); assert.equal(b.isFav('t2'), false);
+});
+
+test('hiding a favorite removes it from favorites; showing again keeps it unfavorited', async () => {
+  const s = createStore({ local: mem(), prefs: null }); await s.load();
+  s.toggleFav('x'); assert.equal(s.toggleHidden('x'), true); assert.equal(s.isFav('x'), false);
+  assert.equal(s.toggleHidden('x'), false); assert.equal(s.isHidden('x'), false); assert.equal(s.isFav('x'), false);
+});
+
+test('newest copy wins between localStorage and Preferences', async () => {
+  const local = mem(); const store = new Map();
+  const prefs = { get: async ({ key }) => ({ value: store.get(key) ?? null }), set: async ({ key, value }) => store.set(key, value) };
+  local.setItem('taskmaster.v1', JSON.stringify({ v: 1, savedAt: 5, fav: { old: 1 } }));
+  store.set('taskmaster.v1', JSON.stringify({ v: 1, savedAt: 9, fav: { new: 1 } }));
+  const s = createStore({ local, prefs }); await s.load();
+  assert.equal(s.isFav('new'), true); assert.equal(s.isFav('old'), false);
+});
+
+test('played count tracks every game', async () => {
+  const s = createStore({ local: mem(), prefs: null }); await s.load();
+  s.markPlayed('t', 'g1'); s.markPlayed('t', 'g2');
+  assert.equal(s.timesPlayed('t'), 2); assert.equal(s.timesPlayed('u'), 0);
+});
+
+test('corrupt saved data starts clean instead of crashing', async () => {
+  const local = mem(); local.setItem('taskmaster.v1', '{not json');
+  const s = createStore({ local, prefs: null }); await s.load();
+  assert.deepEqual(s.state.fav, {});
+});

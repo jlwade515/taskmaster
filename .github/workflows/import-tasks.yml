@@ -1,0 +1,40 @@
+name: Import tasks
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'sample or full'
+        default: 'sample'
+  push:
+    branches: [main]
+    paths: ['scripts/import-tasks.mjs']
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Import
+        run: |
+          MODE="${{ github.event.inputs.mode || 'sample' }}"
+          if grep -q "IMPORT_MODE_FULL" scripts/import-tasks.mjs && [ "$MODE" = "sample" ] && [ "${{ github.event_name }}" = "push" ]; then MODE=full; fi
+          if [ "$MODE" = "full" ]; then node scripts/import-tasks.mjs; else node scripts/import-tasks.mjs --sample; fi
+          echo "MODE=$MODE" >> "$GITHUB_ENV"
+      - name: Commit data
+        if: env.MODE == 'full'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add www/data/tasks.json
+          git diff --cached --quiet && echo "No change" && exit 0
+          git commit -m "Import tasks from taskmaster.wiki"
+          git pull --rebase origin main
+          git push origin HEAD:main

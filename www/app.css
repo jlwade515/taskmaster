@@ -1,0 +1,23 @@
+@font-face{font-family:Archivo;font-weight:400;src:url(fonts/archivo-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:500;src:url(fonts/archivo-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:600;src:url(fonts/archivo-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:700;src:url(fonts/archivo-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Archivo;font-weight:800;src:url(fonts/archivo-latin-800-normal.woff2) format('woff2')}
+/* Seven tokens, light and dark. Square shapes everywhere. */
+:root{--bg:#EADCBE;--bg2:#F6EEDB;--line:#D3C09B;--ink:#2A1D14;--ink2:#6F5A45;--accent:#A61E16;--red:#A61E16;
+--p1:#2F6FDE;--p2:#C2387A;--p3:#2E8B57;--p4:#D9822B;--p5:#7A4FC4;--p6:#1F8A9A;--p7:#8A6A1C;--p8:#5A5A5A;color-scheme:light}
+:root[data-theme=dark]{--bg:#1C1511;--bg2:#2A201A;--line:#45372C;--ink:#F1E6CF;--ink2:#B5A387;--accent:#D8483A;--red:#D8483A;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0;border-radius:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.cap{font-weight:700;font-size:11px;letter-spacing:.18em;color:var(--ink2);text-transform:uppercase}
+.hd{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px}
+.hd .t{font-weight:800;font-size:17px;letter-spacing:.22em;flex:1;text-transform:uppercase}
+.ic{width:44px;height:44px;display:grid;place-items:center;color:var(--ink);background:none;border:0;margin-right:-10px}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.tabs{flex:none;border-top:2px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
+.tab{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:700 10px Archivo;letter-spacing:.14em;color:var(--ink2);background:none;border:0}
+.tab.on{color:var(--accent)}
+.empty{margin:auto;text-align:center;padding:24px;color:var(--ink2);font-size:15px;line-height:1.4}
