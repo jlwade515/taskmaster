@@ -116,3 +116,12 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 | Show notes hidden | Done | SHOW N NOTES / HIDE NOTES; open or closed is remembered |
 | Edit history and revert | Done | Every save listed with what changed; REVERT asks first; reverting adds a version, so you can switch back |
 | Tests | 41 unit pass; edits, round 5, leave-out, Library, game and no-jump click-throughs pass, no console errors |
+
+## Round 7 (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Source credit lines removed | Done | Task sheet and menu |
+| Alex → the Host | Done | All task text, titles, host setup, notes and Get ready items (702 lines); 0 "Alex" left. Done at import, so future data updates follow it |
+| Bottom bar stuck mid-screen | Fixed | App now pins to the full screen, so the tab bar stays at the bottom when Safari's toolbar shrinks or grows |
+| Pull a sheet down to close | Done | Every sheet; a short pull springs back, a longer one closes |
+| Tests | 42 unit pass; all click-throughs pass, no console errors |

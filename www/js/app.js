@@ -112,7 +112,7 @@ function taskSheet(t) {
     <div class="row2"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button></div>
     ${open ? `<div class="stags">${t.tags.length ? t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('') : '<span class="muted">No tags</span>'}</div>` : ''}
     ${t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
-    ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : '<div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div>'}</div>`;
+    ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : ''}</div>`;
 }
 
 function tagPicker(mode, sel) {
@@ -168,8 +168,7 @@ function menuSheet() {
   return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
     <div class="mrow">Theme<span class="tri">${['auto', 'light', 'dark'].map((k) => `<span class="${ui.theme === k ? 'on' : ''}" data-theme-set="${k}">${k.toUpperCase()}</span>`).join('')}</span></div>
     <button class="mrow" data-act="debug">Copy debug info</button>
-    ${store.state.current ? '<button class="mrow" data-v="endGame" style="color:var(--red)">End game</button>' : ''}
-    <div class="credit" style="text-align:left;line-height:1.5">Tasks: TaskMaster.Info by Karl Craven, now on <b>taskmaster.wiki</b>, CC BY-NC-SA 4.0. Snapshot ${esc(db.source?.snapshot || '')}. Free and private; not affiliated with Avalon.</div></div>`;
+    ${store.state.current ? '<button class="mrow" data-v="endGame" style="color:var(--red)">End game</button>' : ''}</div>`;
 }
 
 
@@ -374,3 +373,26 @@ try {
 } catch (err) { log('load-failed', String(err)); }
 refilter();
 render();
+
+// Pull a sheet down to close it (same as tapping behind it). Only starts when the sheet is
+// scrolled to its top, so scrolling inside a long sheet still works.
+let pull = null;
+document.addEventListener('touchstart', (e) => {
+  const sh = e.target.closest?.('.sheet');
+  if (!sh || e.target.closest('input,textarea,select') || sh.scrollTop > 0) { pull = null; return; }
+  pull = { sh, y0: e.touches[0].clientY, dy: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!pull) return;
+  const dy = e.touches[0].clientY - pull.y0;
+  if (dy <= 0 || pull.sh.scrollTop > 0) { if (pull.dy) { pull.sh.style.transform = ''; pull.dy = 0; } return; }
+  e.preventDefault();
+  pull.dy = dy; pull.sh.style.transform = `translateY(${dy}px)`;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (!pull) return;
+  const { sh, dy } = pull; pull = null;
+  if (dy > 90) { const dim = sh.previousElementSibling?.classList.contains('dim') ? sh.previousElementSibling : document.querySelector('.dim'); if (dim) { dim.click(); return; } }
+  sh.style.transform = '';
+});
+document.addEventListener('touchcancel', () => { if (pull) { pull.sh.style.transform = ''; pull = null; } });

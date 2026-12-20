@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { readTable } from './sqldump.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+import { hostify } from './hostify.mjs';
 const dir = process.argv[2] || path.join(root, 'build', 'tmidb');
 const table = async (name) => readTable(await readFile(path.join(dir, `tmidb_table_${name}.sql`), 'utf8')).rows;
 
@@ -62,7 +63,7 @@ for (const t of tasks) {
   const bs = briefsByTask.get(t.id) || [];
   const brief = bs.map((b) => ({
     note: b.brief_note || null,
-    text: (b.brief_text || '').split('||').map((p) => p.split('|').join('\n').trim()).filter(Boolean),
+    text: (b.brief_text || '').split('||').map((p) => hostify(p.split('|').join('\n').trim())).filter(Boolean),
   })).filter((b) => b.text.length);
   if (!brief.length) noBrief++;
   for (const [col, kind] of [['noun_tags', 'n'], ['verb_tags', 'v'], ['descriptor_tags', 'd']]) for (const g of pipes(t[col])) tagKinds[g] ||= kind;
@@ -75,7 +76,7 @@ for (const t of tasks) {
   ].filter(Boolean);
   out.push({
     id: t.id,
-    title: t.title,
+    title: hostify(t.title),
     brief,
     briefUnknown: !!t.task_brief_unknown,
     show: t.show_id,
@@ -99,13 +100,13 @@ for (const t of tasks) {
     tags: [...pipes(t.noun_tags), ...pipes(t.verb_tags), ...pipes(t.descriptor_tags)],
     props: pipes(t.noun_tags),
     order: t.sort_order ?? null,
-    presentation: t.task_brief_presentation || null,
-    notes: pipes(t.notes),
+    presentation: hostify(t.task_brief_presentation) || null,
+    notes: pipes(t.notes).map(hostify),
     places: [...ids(t.spaces).map((i) => spaceName.get(i)), ...(t.spaces ? [] : ids(t.locations).map((i) => locName.get(i)))].filter(Boolean),
     lastStanding: !!t.last_one_standing_wins,
     winnerTakesAll: !!t.winner_takes_all,
     est: EST[t.id] ? { setup: EST[t.id].s, length: EST[t.id].l } : null,
-    need: EST[t.id]?.n || [],
+    need: (EST[t.id]?.n || []).map(hostify),
   });
 }
 
