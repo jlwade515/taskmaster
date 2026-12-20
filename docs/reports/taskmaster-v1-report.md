@@ -4,19 +4,24 @@
 | Item | State | Notes |
 |---|---|---|
 | Mockups (Library, New game, Game, Task sheet, Hidden, Envelope) | Approved | Parchment + red, square corners |
-| Mockups for the 8 added features (screens 7–15) | Approved | Building next |
+| Mockups for the 8 added features (screens 7–15) | Approved | Built |
+| Play | Done | Players, task count, types, Home-friendly, Skip played, Rotate Taskmaster, Secret reading, custom tasks; pick/swap/shuffle; Lock & Start; sealed envelope; timer 1/2/5/10m; 1–5 points, +1, DQ; judge doesn't score; team tasks; tie-breaker from the show's 59 real ones; champion; resumes after reload |
+| Data | Done | All-time champion, games, tasks, average length, wins by person, score trend, every game newest first |
+| Custom tasks | Done | Library + → write, type, home-friendly; Mine filter; delete with confirm |
+| Web app (Vercel) | Done | Project taskmaster on team Polaris Outdoor, deploys on every push to main; Add to Home Screen ready (manifest, icon) |
 | Repo scaffold, iOS workflow (Dominion pattern) | Done | Unsigned build until secrets are added |
 | Saved data store (favorites, hidden, played, games) | Done | 5 unit tests pass |
 | Task import | Done | 4,495 tasks from the TaskMaster.Info dump (snapshot 2026-09-22, episodes to Mar 2026). Wiki blocks bulk download, so not used. Dump saved in data/source/ |
 | Library screen | Done | Search (exact phrase first), All/★/Prize/Live/More filters, favorite, hide + undo, Hidden view, task sheet, dark mode, Copy debug info. Tested at 402×874 and 375×667, no errors |
 | Thinner type + theme | Done | Lighter weights (300–500) and 1.5px lines; theme Auto (follows iPhone) / Light / Dark in the menu; status bar follows the theme |
-| TestFlight | Waiting | Needs App Store Connect app + 4 repo secrets |
+| TestFlight | On hold | Using the Vercel web app for now (Justin, 19 Dec) |
 
 ## Commits
 - Scaffold: see git log.
 
 ## Tests
-- Unit: 15 pass (store, SQL reader, library filters on real data).
+- Unit: 23 pass (store, SQL reader, library filters, game rules on real data).
+- Click-through: tests/e2e-play.py plays a full 3-player game with rotating Taskmaster, +1, DQ, a reload mid-game, a tie, the tie-breaker and champion, then Data and custom tasks. No console errors.
 - Click-through: tests/e2e-library.py (Playwright, 402×874 + iPhone SE). Last run: no console errors, no sideways scroll, hide/undo/reload persistence verified.
 
 ## Decided (override if needed)
@@ -30,5 +35,11 @@
 - Library rows show the whole brief (3 lines), not just its first line.
 
 ## Open questions for Justin
-- Approve screens 7–15 of the mockups.
-- TestFlight: create the app in App Store Connect (bundle ID com.wadeindustries.taskmaster) and add the 4 secrets to this repo.
+- Web app data lives in the browser. Add it to the Home Screen: Safari can clear website data after 7 days unused, but not for Home Screen apps.
+
+## Decided this round
+- Players are saved and reused; tap a player chip to leave them out of a game.
+- Rotate Taskmaster: task 1 judged by player 1, task 2 by player 2, and so on; the judge sits out of scoring and team tasks.
+- Tie-breaker: random unplayed one of the show's tie-breaker tasks; you tap who won; no points added.
+- Secret reading skips the judge; after everyone reads, the task card stays hidden until you tap Show it.
+- Tie-breaker tasks never appear as normal game tasks.
