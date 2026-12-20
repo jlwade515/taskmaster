@@ -24,7 +24,11 @@ export function prepare(data) {
 
 // scope: 'all' | 'fav' | 'mine' | 'hidden'. Within Format or Type, any picked one matches;
 // Format and Type and Show must all match. 'home' counts as a type.
-export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], tags = [], setup = [], len = [], query = '' }, store) {
+// Each filter can include (any picked one matches; tags: all must match) or leave out (x: none may match).
+export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], tags = [], setup = [], len = [], query = '', x = {} }, store) {
+  const shows = show == null ? [] : [].concat(show).map(String);
+  const xs = { fmt: [], types: [], tags: [], setup: [], len: [], show: [], ...x };
+  const isType = (t, k) => (k === 'home' ? t.home : t.flags.includes(k));
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     const hidden = store.isHidden(t.id);
@@ -32,12 +36,16 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
     else if (hidden) return false;
     if (scope === 'fav' && !store.isFav(t.id)) return false;
     if (scope === 'mine' && !t.custom) return false;
-    if (show != null && String(t.show) !== String(show)) return false;
+    if (shows.length && !shows.includes(String(t.show))) return false;
+    if (xs.show.map(String).includes(String(t.show))) return false;
+    if (xs.fmt.includes(t.format)) return false;
+    if (xs.types.some((k) => isType(t, k))) return false;
+    if (xs.tags.some((g) => t.tags.includes(g))) return false;
     if (fmt.length && !fmt.includes(t.format)) return false;
     if (types.length && !types.some((k) => (k === 'home' ? t.home : t.flags.includes(k)))) return false;
     if (tags.length && !tags.every((g) => t.tags.includes(g))) return false;
-    if (setup.length && !setup.includes(setupOf(t).level)) return false;
-    if (len.length && !len.includes(lengthOf(t, store.avgTime?.(t.id)).bucket)) return false;
+    if ((setup.length || xs.setup.length)) { const lv = setupOf(t).level; if (setup.length && !setup.includes(lv)) return false; if (xs.setup.includes(lv)) return false; }
+    if ((len.length || xs.len.length)) { const b = lengthOf(t, store.avgTime?.(t.id)).bucket; if (len.length && !len.includes(b)) return false; if (xs.len.includes(b)) return false; }
     return words.every((w) => t.hay.includes(w));
   }).map((t, i) => [t, rank(t, query.toLowerCase().trim(), i)]).sort((a, b) => a[1] - b[1]).map(([t]) => t);
 }

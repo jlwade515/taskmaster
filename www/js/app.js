@@ -18,7 +18,21 @@ let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], tags: [
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
 // Dialogs and sheets never reopen by themselves after a reload.
 for (const k of ['confirm', 'sheetV', 'filter', 'crop', 'tagsOpen', 'view']) delete ui[k];
-ui.tags ||= []; ui.setup ||= []; ui.len ||= []; ui.scroll ||= {}; ui.views ||= {};
+ui.scroll ||= {}; ui.views ||= {};
+// Filters: each field maps a value to 'in' (show only these) or 'out' (leave these out).
+const FIELDS = ['fmt', 'types', 'setup', 'len', 'show', 'tags'];
+if (!ui.f) {
+  ui.f = {};
+  for (const k of FIELDS) ui.f[k] = Object.fromEntries((k === 'show' ? (ui.show != null ? [ui.show] : []) : ui[k] || []).map((v) => [String(v), 'in']));
+}
+for (const k of FIELDS) ui.f[k] ||= {};
+for (const k of ['fmt', 'types', 'setup', 'len', 'show', 'tags']) delete ui[k];
+const fin = (k) => Object.keys(ui.f[k]).filter((v) => ui.f[k][v] === 'in');
+const fout = (k) => Object.keys(ui.f[k]).filter((v) => ui.f[k][v] === 'out');
+const fOn = () => FIELDS.reduce((n, k) => n + Object.keys(ui.f[k]).length, 0);
+const fArgs = () => ({ scope: ui.scope, query: ui.query, fmt: fin('fmt'), types: fin('types'), setup: fin('setup'), len: fin('len'), tags: fin('tags'), show: fin('show').length ? fin('show') : null, x: Object.fromEntries(FIELDS.map((k) => [k, fout(k)])) });
+// Tap once to show only these, again to leave them out, again to clear.
+const cycle = (k, v) => { const m = ui.f[k]; v = String(v); if (!m[v]) m[v] = 'in'; else if (m[v] === 'in') m[v] = 'out'; else delete m[v]; };
 const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
 
 let db = { tasks: [], shows: [], source: null };
@@ -47,16 +61,12 @@ const LEN_SHORT = { u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+
 const SCOPES = [['all', 'ALL'], ['fav', '★'], ['mine', 'MINE'], ['hidden', 'HIDDEN']];
 const FMTS = ['prize', 'filmed', 'live', 'homework'];
 const TYPES = INFO_TYPE.map(([k]) => k);
-const activeLabel = () => {
-  const bits = [ui.scope !== 'all' ? (ui.scope === 'fav' ? '★' : ui.scope.toUpperCase()) : null, ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.name : null, ...ui.fmt.map(label), ...ui.types.map((k) => TYPE_SHORT[k] || label(k))].filter(Boolean);
-  return bits.length ? ` · ${esc(bits.join(', '))}` : '';
-};
-const filtersOn = () => ui.fmt.length || ui.types.length || ui.tags.length || ui.setup.length || ui.len.length || ui.show != null || ui.scope !== 'all';
+const filtersOn = () => fOn() || ui.scope !== 'all';
 let tagIdx = null;
 const tags = () => (tagIdx ||= tagIndex(libTasks()));
 const ii = (k) => `<button class="ii" data-act="info" data-k="${k}" aria-label="What these mean">i</button>`;
 
-function refilter() { shown = filterTasks(libTasks(), ui, store); limit = PAGE; ui.scroll['library|.list'] = 0; }
+function refilter() { shown = filterTasks(libTasks(), fArgs(), store); limit = PAGE; ui.scroll['library|.list'] = 0; }
 const findTask = (id) => (typeof id === 'string' ? custom.find((t) => t.id === id) : db.tasks.find((t) => t.id === id));
 
 function rowHtml(t) {
@@ -74,9 +84,8 @@ function rowHtml(t) {
 function libraryHtml() {
   const n = shown.length;
   const noun = `${ui.scope === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
-  const showCode = ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.code : null;
   const hiddenN = Object.keys(store.state.hidden).length;
-  const nOn = ui.fmt.length + ui.types.length + ui.tags.length + ui.setup.length + ui.len.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
+  const nOn = fOn() + (ui.scope !== 'all' ? 1 : 0);
   const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn${nOn ? ' on' : ''}" data-act="filters" aria-label="Filters">${ICON.filter}${nOn ? `<span>${nOn}</span>` : ''}</button></div></div>
@@ -125,24 +134,26 @@ function tagResults(mode, sel) {
   return [...lit.map(([g, c]) => `<button data-tagadd="${esc(g)}" data-mode="lib">${esc(tagLabel(g))}<i>${c}</i></button>`),
     ...dim.map(([g]) => `<button class="dimtag" data-tagadd="${esc(g)}" data-mode="lib">${esc(tagLabel(g))}<i>0</i></button>`)].join('') || '<span class="none">No tags match</span>';
 }
-const libSel = () => Object.fromEntries(ui.tags.map((g) => [g, 'in']));
+const libSel = () => ui.f.tags;
 
 function filtersDrop() {
   const opt = (attr, k, l, on) => `<button class="${on ? 'on' : ''}" data-${attr}="${k}">${esc(l)}</button>`;
+  const tri = (f, k, l) => { const st = ui.f[f][String(k)]; return `<button class="${st === 'in' ? 'on' : st === 'out' ? 'out' : ''}" data-ff="${f}" data-k="${k}">${st === 'out' ? 'NO ' : ''}${esc(l)}</button>`; };
   return `<div class="dim" data-act="close"></div><div class="drop" id="drop"><div class="dscroll">
     <div class="sec cap">Show me</div><div class="opts o4">${SCOPES.map(([k, l]) => opt('scope', k, l, ui.scope === k)).join('')}</div>
-    <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => opt('fmt', k, label(k), ui.fmt.includes(k))).join('')}</div>
-    <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => opt('type', k, TYPE_SHORT[k] || label(k), ui.types.includes(k))).join('')}</div>
-    <div class="sec cap">Setup · estimated</div><div class="opts o4">${Object.entries(SETUP_SHORT).map(([k, l]) => opt('setf', k, l, ui.setup.includes(k))).join('')}</div>
-    <div class="sec cap">Length of one go · estimated until you play it</div><div class="opts o4">${Object.entries(LEN_SHORT).map(([k, l]) => opt('lenf', k, l, ui.len.includes(k))).join('')}</div>
+    <div class="sec cap">Tap to include, again to leave out</div>
+    <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => tri('fmt', k, label(k))).join('')}</div>
+    <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => tri('types', k, TYPE_SHORT[k] || label(k))).join('')}</div>
+    <div class="sec cap">Setup · estimated</div><div class="opts o4">${Object.entries(SETUP_SHORT).map(([k, l]) => tri('setup', k, l)).join('')}</div>
+    <div class="sec cap">Length of one go · estimated</div><div class="opts o4">${Object.entries(LEN_SHORT).map(([k, l]) => tri('len', k, l)).join('')}</div>
     <div class="sec cap">Tags · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()} tasks` : `${tags().length.toLocaleString()} tags`}</div>${tagPicker('lib', libSel())}
-    <div class="sec cap">Show</div><div class="opts o6">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
+    <div class="sec cap">Show</div><div class="opts o6">${db.shows.map((x) => tri('show', x.id, x.code)).join('')}</div>
     </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()}` : libTasks().length.toLocaleString()}</button></div></div>`;
 }
 
 function showsSheet() {
   return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
-    <div class="sec cap">Show</div><div class="opts"><button class="${ui.show == null ? 'on' : ''}" data-show="">ALL SHOWS</button>${db.shows.map((x) => `<button class="${String(ui.show) === String(x.id) ? 'on' : ''}" data-show="${x.id}">${esc(x.code)}</button>`).join('')}</div>
+    <div class="sec cap">Show</div><div class="opts"><button class="${Object.keys(ui.f.show).length ? '' : 'on'}" data-show="">ALL SHOWS</button>${db.shows.map((x) => `<button class="${ui.f.show[x.id] === 'in' ? 'on' : ui.f.show[x.id] === 'out' ? 'out' : ''}" data-show="${x.id}">${esc(x.code)}</button>`).join('')}</div>
     <div class="credit" style="text-align:left;line-height:1.6">${db.shows.map((x) => `<b>${esc(x.code)}</b> ${esc(x.name)}`).join(' · ')}</div></div>`;
 }
 
@@ -247,7 +258,7 @@ $app.addEventListener('click', async (e) => {
   const rEl = e.target.closest('[data-r]');
   if (rEl) { if (toast) toast = null; if (rEl.dataset.r === 'host' || rEl.dataset.r === 'hist') sheet = null; await handleRun(rEl); return; }
   const vEl = e.target.closest('[data-v]');
-  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-setf],[data-lenf],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]')?.contains(vEl)) {
+  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-ff],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]')?.contains(vEl)) {
     if (vEl.tagName === 'FORM') return;
     if (toast) toast = null;
     const handled = handle(vEl, e);
@@ -256,7 +267,7 @@ $app.addEventListener('click', async (e) => {
   }
   const th = e.target.closest('[data-theme-set]');
   if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
-  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-setf],[data-lenf],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]');
+  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-ff],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]');
   if (!el) return;
   const id = /^c/.test(el.dataset.id || '') ? el.dataset.id : Number(el.dataset.id);
   if (toast && el.dataset.act !== 'undo') toast = null;
@@ -264,18 +275,15 @@ $app.addEventListener('click', async (e) => {
   const tog = (arr, k) => (arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k]);
   const refresh = (what) => { if (sheet?.kind !== 'filters') sheet = null; saveUi(); refilter(); log('filter', what); render(); document.getElementById('list')?.scrollTo(0, 0); };
   if (el.dataset.scope) { ui.scope = el.dataset.scope; return refresh(`scope:${ui.scope}`); }
-  if (el.dataset.fmt) { ui.fmt = tog(ui.fmt, el.dataset.fmt); return refresh(`fmt:${ui.fmt}`); }
-  if (el.dataset.type) { ui.types = tog(ui.types, el.dataset.type); return refresh(`type:${ui.types}`); }
-  if (el.dataset.setf) { ui.setup = tog(ui.setup, el.dataset.setf); return refresh(`setup:${ui.setup}`); }
-  if (el.dataset.lenf) { ui.len = tog(ui.len, el.dataset.lenf); return refresh(`len:${ui.len}`); }
+  if (el.dataset.ff) { cycle(el.dataset.ff, el.dataset.k); return refresh(`${el.dataset.ff}:${el.dataset.k}=${ui.f[el.dataset.ff][el.dataset.k] || 'off'}`); }
   // A tag on a task opens the Library with just that tag.
-  if (el.dataset.tagjump) { ui.scope = 'all'; ui.fmt = []; ui.types = []; ui.setup = []; ui.len = []; ui.show = null; ui.query = ''; ui.tags = [el.dataset.tagjump]; sheet = null; return refresh(`tagjump:${el.dataset.tagjump}`); }
+  if (el.dataset.tagjump) { ui.scope = 'all'; for (const k of FIELDS) ui.f[k] = {}; ui.query = ''; ui.f.tags = { [el.dataset.tagjump]: 'in' }; sheet = null; return refresh(`tagjump:${el.dataset.tagjump}`); }
   if (el.dataset.tagadd || el.dataset.tagset) {
     const g = el.dataset.tagadd || el.dataset.tagset;
-    if (el.dataset.mode === 'lib') { ui.tags = ui.tags.includes(g) ? ui.tags.filter((x) => x !== g) : [...ui.tags, g]; return refresh(`tags:${ui.tags}`); }
+    if (el.dataset.mode === 'lib') { if (el.dataset.tagadd) ui.f.tags[g] = 'in'; else cycle('tags', g); return refresh(`tags:${g}=${ui.f.tags[g] || 'off'}`); }
     playTagToggle(g, !!el.dataset.tagadd); return render();
   }
-  if (el.dataset.show !== undefined) { ui.show = el.dataset.show === '' ? null : Number(el.dataset.show); return refresh(`show:${ui.show}`); }
+  if (el.dataset.show !== undefined) { if (el.dataset.show === '') ui.f.show = {}; else cycle('show', el.dataset.show); return refresh('show'); }
   switch (el.dataset.act) {
     case 'fav': {
       const on = store.toggleFav(id); log('fav', `${id}:${on}`);
@@ -292,7 +300,7 @@ $app.addEventListener('click', async (e) => {
     case 'viewBack': await handleRun({ dataset: { r: 'back' } }); return;
     case 'info': sheet = { kind: 'info', k: el.dataset.k, back: sheet?.kind === 'filters' }; return render();
     case 'filters': sheet = sheet?.kind === 'filters' ? null : { kind: 'filters' }; return render();
-    case 'clearFilters': ui.fmt = []; ui.types = []; ui.tags = []; ui.setup = []; ui.len = []; ui.show = null; ui.scope = 'all'; tagQuery = ''; saveUi(); refilter(); return render();
+    case 'clearFilters': for (const k of FIELDS) ui.f[k] = {}; ui.scope = 'all'; tagQuery = ''; saveUi(); refilter(); return render();
     case 'newTask': ui.editor = { text: '', types: [], home: true }; return render();
     case 'cancelEditor': ui.editor = null; return render();
     case 'toSetup': ui.playView = 'setup'; return render();

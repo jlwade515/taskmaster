@@ -326,3 +326,4 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--i
 .two3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hist>button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;color:var(--ink);font:inherit}
 .hist>button:last-child{border-bottom:0}
+.opts button.out{background:var(--ink);color:var(--bg)}

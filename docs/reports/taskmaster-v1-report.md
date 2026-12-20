@@ -100,3 +100,9 @@ Kept as is (ask to change): the "Rotate Taskmaster" option name and the TM badge
 | Tests | 39 unit pass; Library, game, no-jump and round 5 click-throughs pass at 402×874 and 375×667, light and dark, no console errors |
 
 Decided (override if needed): countdowns can't end early; quick runs are saved to Data next to games; a stopwatch that hits the time limit scores no auto points.
+
+## Round 5b (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Library filters: tap to include, again to leave out, again to clear | Done | Format, Type, Setup, Length, Show and Tags, same as Play. Left-out shows as "NO X" in dark. Kept after reload |
+| Tests | 40 unit pass; leave-out click-through passes, no console errors |

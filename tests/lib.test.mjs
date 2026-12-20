@@ -90,3 +90,18 @@ test('setup and length filters', () => {
   assert.deepEqual(filterTasks(ts, { len: ['u2'] }, store).map((t) => t.id), [1]);
   assert.deepEqual(filterTasks(ts, { len: ['10-30'] }, store).map((t) => t.id), [2]);
 });
+
+test('filters can leave things out', () => {
+  const store = { isHidden: () => false, isFav: () => false, avgTime: () => null };
+  const ts = [
+    { id: 1, show: 10, format: 'prize', flags: ['team'], tags: ['eggs'], hay: 'a', brief: [], est: { setup: 'none', length: 'u2' } },
+    { id: 2, show: 1, format: 'filmed', flags: [], tags: ['water'], hay: 'a', brief: [], est: { setup: 'props', length: '2-10' } },
+  ];
+  const ids = (o) => filterTasks(ts, o, store).map((t) => t.id);
+  assert.deepEqual(ids({ x: { show: ['10'] } }), [2]);
+  assert.deepEqual(ids({ x: { fmt: ['prize'] } }), [2]);
+  assert.deepEqual(ids({ x: { types: ['team'] } }), [2]);
+  assert.deepEqual(ids({ x: { tags: ['water'] } }), [1]);
+  assert.deepEqual(ids({ x: { setup: ['props'] } }), [1]);
+  assert.deepEqual(ids({ show: ['1', '10'], x: { len: ['u2'] } }), [2]);
+});
