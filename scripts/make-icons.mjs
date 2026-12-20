@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SOURCE = path.join(root, 'resources', 'icon.svg');
+const SOURCE = path.join(root, 'resources', 'icon.svg'); // Your Time Starts Now stopwatch (F3a)
 const BG = '#EADCBE'; // parchment; used to flatten any transparency
 
 const svg = await readFile(SOURCE);

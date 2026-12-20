@@ -1,6 +1,6 @@
 {
-  "name": "Taskmaster",
-  "short_name": "Taskmaster",
+  "name": "Your Time Starts Now",
+  "short_name": "Time Starts Now",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#EADCBE",

@@ -11,7 +11,8 @@ try:
   pg=ctx.new_page(); pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: m.type=='error' and errs.append(m.text))
   pg.goto('http://localhost:8790/'); pg.wait_for_selector('.row'); shot(pg,'01')
   # filter button centered
-  box=pg.locator('.fbtn').bounding_box(); ic=pg.locator('.fbtn svg').bounding_box()
+  sb0=pg.locator('.sbar').bounding_box(); print('search edge to edge:',sb0['x'],sb0['width'])
+  box=pg.locator('.fbtn').bounding_box(); ic=pg.locator('.fbtn svg').bounding_box(); print('filter width:',box['width'])
   print('icon offset x,y:',round((ic['x']+ic['width']/2)-(box['x']+box['width']/2),1),round((ic['y']+ic['height']/2)-(box['y']+box['height']/2),1))
   # dropdown fits between search bar and tabs
   tap(pg,'[data-act=filters]'); d=pg.locator('#drop').bounding_box(); t=pg.locator('.tabs').bounding_box(); sb=pg.locator('.sbar').bounding_box()
@@ -23,9 +24,15 @@ try:
   # tags
   pg.eval_on_selector('.dscroll','e=>e.scrollTo(0,0)'); pg.fill('#tagq','ballo'); pg.wait_for_timeout(150)
   print('tag results:',pg.locator('#tres button').first.inner_text().replace('\n',' '))
-  tap(pg,'#tres button'); print('focus after tag tap:',pg.evaluate('document.activeElement.id'),'| chips:',pg.locator('.tsel .tchip').all_inner_texts())
+  tap(pg,'.drop [data-act=clearFilters]'); pg.fill('#tagq','ballo'); pg.wait_for_timeout(150)
+  tap(pg,'#tres button'); print('after 1 tag:',pg.inner_text('.dfoot .btn-fill'),'| lit:',pg.locator('#tres button:not(.dimtag)').count(),'dim:',pg.locator('#tres button.dimtag').count())
+  pg.fill('#tagq',''); pg.wait_for_timeout(150); print('top lit tags with balloons:',[x.replace('\n',' ') for x in pg.locator('#tres button:not(.dimtag)').all_inner_texts()[:5]])
+  pg.fill('#tagq','water'); pg.wait_for_timeout(150); tap(pg,'#tres button:not(.dimtag)'); pg.fill('#tagq',''); pg.wait_for_timeout(150)
+  print('after 2 tags:',pg.inner_text('.dfoot .btn-fill'),'| chips:',pg.locator('.tsel .tchip').all_inner_texts(),'| lit:',pg.locator('#tres button:not(.dimtag)').count())
   shot(pg,'03_tags'); print('done btn:',pg.inner_text('.dfoot .btn-fill'))
-  tap(pg,'.dfoot .btn-fill'); print('placeholder:',pg.get_attribute('#q','placeholder'),'| badge:',pg.inner_text('.fbtn'))
+  tap(pg,'.dfoot .btn-fill'); shot(pg,'03b_list'); pg.locator('.row .q').first.tap(); pg.wait_for_selector('.stags'); shot(pg,'03c_sheet'); tap(pg,'.stags button >> nth=2'); print('tag jump:',pg.get_attribute('#q','placeholder'),pg.inner_text('.fbtn'))
+  tap(pg,'[data-act=filters]'); print('jump filter chips:',pg.locator('.tsel .tchip').all_inner_texts()); tap(pg,'.dfoot .btn-fill')
+  print('placeholder:',pg.get_attribute('#q','placeholder'),'| badge:',pg.inner_text('.fbtn'))
   tap(pg,'[data-act=filters]'); tap(pg,'.dfoot .btn-line'); tap(pg,'.dfoot .btn-fill')
   # list scroll kept across tabs
   for _ in range(3): pg.eval_on_selector('#list','e=>e.scrollTo(0,e.scrollHeight)'); pg.wait_for_timeout(250)

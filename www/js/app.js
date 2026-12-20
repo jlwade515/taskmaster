@@ -28,9 +28,11 @@ let sheet = null; // { kind:'task', id } | { kind:'more' } | { kind:'menu' }
 let toast = null; // { text, undo }
 
 const ICON = {
-  mark: '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="10" y="1" width="6" height="3" fill="currentColor"/><circle cx="13" cy="15" r="10" fill="currentColor"/><circle cx="13" cy="15" r="7" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="12" y="9" width="2" height="7" fill="var(--bg)"/><rect x="12" y="14" width="5" height="2" fill="var(--accent)"/></svg>',
+  mark: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="rotate(0 12 13.5)"><rect x="11.2" y="2.9" width="1.6" height="1.8" fill="currentColor"/><rect x="9.8" y="1.3" width="4.4" height="1.6" fill="currentColor"/></g><g transform="rotate(-45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="currentColor"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="currentColor"/></g><g transform="rotate(45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="currentColor"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="currentColor"/></g><path transform="rotate(45 12 13.5)" fill="var(--accent)" d="M12 7.0L13.274 13.240A1.3 1.3 0 1 1 10.726 13.240Z"/></svg>',
   back: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>',
   menu: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="2.2" fill="currentColor"/><rect x="2" y="9" width="16" height="2.2" fill="currentColor"/><rect x="2" y="14" width="16" height="2.2" fill="currentColor"/></svg>',
+  eye: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  eyeOff: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="1.8"/></svg>',
   filter: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3" width="14" height="2" fill="currentColor"/><rect x="5" y="8" width="8" height="2" fill="currentColor"/><rect x="7.5" y="13" width="3" height="2" fill="currentColor"/></svg>',
   search: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11.5" y="11" width="2.4" height="6" transform="rotate(-45 12.7 14)" fill="currentColor"/></svg>',
   library: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="3" width="16" height="3" fill="currentColor"/><rect x="3" y="9.5" width="16" height="3" fill="currentColor"/><rect x="3" y="16" width="16" height="3" fill="currentColor"/></svg>',
@@ -61,9 +63,7 @@ function rowHtml(t) {
     t.where ? `<span class="chip show">${esc(t.where)}</span>` : '',
     ...chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`),
   ].join('');
-  const right = hiddenView
-    ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>`
-    : `<button class="star${store.isFav(t.id) ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="Favorite">${store.isFav(t.id) ? '★' : '☆'}</button>`;
+  const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : '';
   return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
 }
 
@@ -76,7 +76,7 @@ function libraryHtml() {
   const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn${nOn ? ' on' : ''}" data-act="filters" aria-label="Filters">${ICON.filter}${nOn ? `<span>${nOn}</span>` : ''}</button></div></div>
-    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Tap ☆ on a task.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
+    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
 }
 
 function taskSheet(t) {
@@ -88,11 +88,11 @@ function taskSheet(t) {
     ? t.brief.map((b) => `${b.note ? `<div class="cap note">${esc(b.note)}</div>` : ''}<div class="brief">${b.text.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')
     : `<div class="brief">${esc(t.title)}</div><div class="cap note">Exact wording not revealed on the show</div>`;
   return `<div class="dim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Task"><div class="grab"></div>
-    <div class="m"><span class="chip show">${esc(t.where || t.showName)}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+    <div class="shead"><div class="m"><span class="chip show">${esc(t.where || t.showName)}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+      <div class="sicons">${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
     ${brief}
     <div class="facts"><div><div class="cap">Aired</div><div class="v">${t.custom ? 'Yours' : esc(fmtDate(t.aired))}</div></div><div><div class="cap">Show</div><div class="v">${esc(t.showName)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
-    ${t.tags.length ? `<div class="tags">${esc(t.tags.join(' · ').replace(/-/g, ' '))}</div>` : ''}
-    <div class="two">${hid ? '' : `<button class="${fav ? 'btn-line' : 'btn-fill'}" data-act="fav" data-id="${t.id}">${fav ? '★ FAVORITED' : '★ FAVORITE'}</button>`}<button class="btn-line" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}">${hid ? 'SHOW AGAIN' : 'HIDE'}</button></div>
+    ${t.tags.length ? `<div class="stags">${t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('')}</div>` : ''}
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : '<div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div>'}</div>`;
 }
 
@@ -102,8 +102,18 @@ function tagPicker(mode, sel) {
   return `<div class="tagp">${chips ? `<div class="tsel">${chips}</div>` : ''}<div class="tq">${ICON.search}<input id="tagq" data-mode="${mode}" placeholder="Find tags: balloons, eggs, water…" autocomplete="off" value="${esc(tagQuery)}"></div><div class="tres" id="tres">${tagResults(mode, sel)}</div></div>`;
 }
 let tagQuery = '';
+// Library tags narrow down: each pick keeps only tasks with every picked tag. Tags that still
+// share tasks with the current list stay lit (with how many), the rest go dim.
 function tagResults(mode, sel) {
-  return findTags(tags(), tagQuery, 36).filter(([g]) => !sel[g]).map(([g, c]) => `<button data-tagadd="${esc(g)}" data-mode="${mode}">${esc(tagLabel(g))}<i>${c}</i></button>`).join('') || '<span class="none">No tags match</span>';
+  if (mode !== 'lib' || !filtersOn()) {
+    return findTags(tags(), tagQuery, 36).filter(([g]) => !sel[g]).map(([g, c]) => `<button data-tagadd="${esc(g)}" data-mode="${mode}">${esc(tagLabel(g))}<i>${c}</i></button>`).join('') || '<span class="none">No tags match</span>';
+  }
+  const inList = new Map();
+  for (const t of shown) for (const g of new Set(t.tags)) inList.set(g, (inList.get(g) || 0) + 1);
+  const lit = findTags([...inList.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), tagQuery, 60).filter(([g]) => !sel[g]);
+  const dim = findTags(tags(), tagQuery, 60).filter(([g]) => !sel[g] && !inList.has(g)).slice(0, Math.max(0, 48 - lit.length));
+  return [...lit.map(([g, c]) => `<button data-tagadd="${esc(g)}" data-mode="lib">${esc(tagLabel(g))}<i>${c}</i></button>`),
+    ...dim.map(([g]) => `<button class="dimtag" data-tagadd="${esc(g)}" data-mode="lib">${esc(tagLabel(g))}<i>0</i></button>`)].join('') || '<span class="none">No tags match</span>';
 }
 const libSel = () => Object.fromEntries(ui.tags.map((g) => [g, 'in']));
 
@@ -113,9 +123,9 @@ function filtersDrop() {
     <div class="sec cap">Show me</div><div class="opts o4">${SCOPES.map(([k, l]) => opt('scope', k, l, ui.scope === k)).join('')}</div>
     <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => opt('fmt', k, label(k), ui.fmt.includes(k))).join('')}</div>
     <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => opt('type', k, TYPE_SHORT[k] || label(k), ui.types.includes(k))).join('')}</div>
-    <div class="sec cap">Tags · ${tags().length.toLocaleString()}</div>${tagPicker('lib', libSel())}
+    <div class="sec cap">Tags · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()} tasks` : `${tags().length.toLocaleString()} tags`}</div>${tagPicker('lib', libSel())}
     <div class="sec cap">Show</div><div class="opts o6">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
-    </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${shown.length.toLocaleString()}</button></div></div>`;
+    </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()}` : libTasks().length.toLocaleString()}</button></div></div>`;
 }
 
 function showsSheet() {
@@ -167,10 +177,10 @@ function render() {
   const main = ui.editor ? editorHtml() : ui.tab === 'library' ? libraryHtml() : ui.tab === 'play' ? playHtml() : dataHtml();
   const inGame = ui.tab === 'play' && store.state.current && !ui.playView;
   const back = ui.editor ? 'cancelEditor' : inGame ? 'toSetup' : ui.tab === 'play' && ui.playView === 'preview' ? 'toSetupPick' : null;
-  const title = ui.editor ? 'New task' : ui.tab === 'library' ? 'Taskmaster' : ui.tab === 'play' ? playTitle() : 'Data';
+  const title = ui.editor ? 'New task' : ui.tab === 'library' ? 'Your Time Starts Now' : ui.tab === 'play' ? playTitle() : 'Data';
   const t = sheet?.kind === 'task' ? findTask(sheet.id) : null;
   $app.innerHTML = `
-    <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : ICON.mark}<span class="t">${esc(title)}</span>${ui.tab === 'library' && !ui.editor ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
+    <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : `<span class="mk">${ICON.mark}</span>`}<span class="t">${esc(title)}</span>${ui.tab === 'library' && !ui.editor ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
     ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
@@ -217,7 +227,7 @@ function updateRow(id) {
 
 $app.addEventListener('click', async (e) => {
   const vEl = e.target.closest('[data-v]');
-  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset]')?.contains(vEl)) {
+  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]')?.contains(vEl)) {
     if (vEl.tagName === 'FORM') return;
     if (toast) toast = null;
     const handled = handle(vEl, e);
@@ -226,7 +236,7 @@ $app.addEventListener('click', async (e) => {
   }
   const th = e.target.closest('[data-theme-set]');
   if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
-  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset]');
+  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]');
   if (!el) return;
   const id = /^c/.test(el.dataset.id || '') ? el.dataset.id : Number(el.dataset.id);
   if (toast && el.dataset.act !== 'undo') toast = null;
@@ -236,6 +246,8 @@ $app.addEventListener('click', async (e) => {
   if (el.dataset.scope) { ui.scope = el.dataset.scope; return refresh(`scope:${ui.scope}`); }
   if (el.dataset.fmt) { ui.fmt = tog(ui.fmt, el.dataset.fmt); return refresh(`fmt:${ui.fmt}`); }
   if (el.dataset.type) { ui.types = tog(ui.types, el.dataset.type); return refresh(`type:${ui.types}`); }
+  // A tag on a task opens the Library with just that tag.
+  if (el.dataset.tagjump) { ui.scope = 'all'; ui.fmt = []; ui.types = []; ui.show = null; ui.query = ''; ui.tags = [el.dataset.tagjump]; sheet = null; return refresh(`tagjump:${el.dataset.tagjump}`); }
   if (el.dataset.tagadd || el.dataset.tagset) {
     const g = el.dataset.tagadd || el.dataset.tagset;
     if (el.dataset.mode === 'lib') { ui.tags = ui.tags.includes(g) ? ui.tags.filter((x) => x !== g) : [...ui.tags, g]; return refresh(`tags:${ui.tags}`); }
@@ -264,7 +276,7 @@ $app.addEventListener('click', async (e) => {
     case 'close': sheet = sheet?.kind === 'info' && sheet.back ? { kind: 'filters' } : null; tagQuery = ''; return render();
     case 'clear': ui.query = ''; saveUi(); refilter(); render(); return document.getElementById('q')?.focus();
     case 'debug': {
-      const info = JSON.stringify({ app: 'taskmaster', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
+      const info = JSON.stringify({ app: 'your-time-starts-now', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
       try { await navigator.clipboard.writeText(info); el.textContent = 'Copied'; } catch { el.textContent = 'Copy failed'; }
       return;
     }

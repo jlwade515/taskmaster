@@ -19,17 +19,17 @@ try:
     print('search count:',pg.get_attribute('#q','placeholder'),'| first:',pg.locator('.row .q').first.inner_text())
     print('focus kept:',pg.evaluate('document.activeElement.id'))
     # favorite from row
-    pg.locator('.row .star').first.tap(); pg.wait_for_timeout(100)
-    print('star on:',pg.locator('.row .star.on').count())
-    # open sheet
-    pg.locator('.row .q').first.tap(); pg.wait_for_selector('.sheet'); shot(pg,'03_sheet')
+    print('stars on rows:',pg.locator('.row .star').count())
+    pg.locator('.row .q').first.tap(); pg.wait_for_selector('.sheet'); pg.locator('.sheet [data-act=fav]').tap(); pg.wait_for_timeout(100)
+    print('star on in sheet:',pg.locator('.sic.on').count()); shot(pg,'03_sheet')
+    sizes=pg.eval_on_selector_all('.sheet .brief p','ps=>ps.map(p=>getComputedStyle(p).fontSize+"/"+getComputedStyle(p).fontWeight)'); print('brief sizes:',sizes)
     # hide from sheet
-    pg.locator('.sheet [data-act=hide]').tap(); pg.wait_for_timeout(200); shot(pg,'04_hidden_toast')
+    pg.locator('.sheet .sic[data-act=hide]').tap(); pg.wait_for_timeout(200); shot(pg,'04_hidden_toast')
     print('after hide count:',pg.get_attribute('#q','placeholder'),'toast:',pg.locator('.toast').count())
     pg.locator('[data-act=undo]').tap(); pg.wait_for_timeout(200)
     print('after undo count:',pg.get_attribute('#q','placeholder'))
     # hide again, check fav cleared, more sheet -> hidden
-    pg.locator('.row .q').first.tap(); pg.locator('.sheet [data-act=hide]').tap(); pg.wait_for_timeout(100)
+    pg.locator('.row .q').first.tap(); pg.locator('.sheet .sic[data-act=hide]').tap(); pg.wait_for_timeout(100)
     pg.locator('.clr').tap(); pg.wait_for_timeout(300)
     pg.locator('[data-act=filters]').tap(); pg.wait_for_selector('.drop')
     pg.locator('.drop [data-fmt=live]').tap(); pg.locator('.drop [data-type=home]').tap(); pg.wait_for_timeout(200); shot(pg,'05_filters'); print('live+home:',pg.get_attribute('#q','placeholder'))

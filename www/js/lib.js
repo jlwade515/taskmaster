@@ -32,7 +32,7 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
     if (show != null && String(t.show) !== String(show)) return false;
     if (fmt.length && !fmt.includes(t.format)) return false;
     if (types.length && !types.some((k) => (k === 'home' ? t.home : t.flags.includes(k)))) return false;
-    if (tags.length && !tags.some((g) => t.tags.includes(g))) return false;
+    if (tags.length && !tags.every((g) => t.tags.includes(g))) return false;
     return words.every((w) => t.hay.includes(w));
   }).map((t, i) => [t, rank(t, query.toLowerCase().trim(), i)]).sort((a, b) => a[1] - b[1]).map(([t]) => t);
 }

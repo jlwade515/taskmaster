@@ -69,3 +69,17 @@ Decided (override if needed): within Format or Type any picked one matches; Form
 | Tests | 28 unit pass; Library, full game and no-jump click-throughs pass, no console errors |
 
 Open: the keyboard closes after tapping a tag (offered to keep it open).
+
+## Round 4 (19 Dec)
+| Item | State | Notes |
+|---|---|---|
+| App renamed "Your Time Starts Now" | Done | Header, browser tab, Home Screen name, manifest |
+| Stopwatch icon F3a | Done | Header, favicon (clear background), Home Screen icon (on parchment; iOS can't show clear), envelope wax seal |
+| Star and eye on the task | Done | Top right of the task sheet; the two big buttons are gone; no star on list cards |
+| Tags on a task are buttons | Done | Tap opens the Library filtered to that tag |
+| Tags narrow down | Done | Each picked tag must match; panel shows N / total; tags that still share tasks stay lit with counts and go first, the rest dim |
+| Search bar edge to edge, filter button 44 wide and centered | Done | |
+| Task text one size and weight | Done | 19px regular |
+| Tests | 28 unit pass; Library, full game and no-jump click-throughs pass, no console errors |
+
+Kept as is (ask to change): the "Rotate Taskmaster" option name and the TM badge on the judge.

@@ -61,15 +61,17 @@ test('chips and dates read as designed', () => {
   assert.equal(esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 });
 
-test('tags: thousands indexed, most used first, searchable, filter any-of', async () => {
+test('tags: thousands indexed, most used first, searchable, each pick narrows', async () => {
   const idx = tagIndex(tasks);
   assert.ok(idx.length > 6000);
   assert.ok(idx[0][1] >= idx[1][1]);
   const b = findTags(idx, 'ballo');
   assert.equal(b[0][0], 'balloons');
   const s = await fresh();
-  const r = filterTasks(tasks, { tags: ['balloons', 'eggs'] }, s);
-  assert.ok(r.length > 100 && r.every((x) => x.tags.includes('balloons') || x.tags.includes('eggs')));
+  const one = filterTasks(tasks, { tags: ['balloons'] }, s);
+  const two = filterTasks(tasks, { tags: ['balloons', 'water'] }, s);
+  assert.ok(one.length > 100 && two.length > 0 && two.length < one.length, 'each tag narrows the list');
+  assert.ok(two.every((x) => x.tags.includes('balloons') && x.tags.includes('water')));
 });
 
 test('with nothing typed, tag suggestions are things, not filler words', () => {
