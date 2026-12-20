@@ -1,5 +1,6 @@
 // Play, Data and custom-task screens. app.js owns the shell and the Library.
 import { esc, label, chipsFor } from './lib.js';
+import { ICON_CAM } from './run.js';
 import { COLORS, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
 
 let C; // context from app.js: { store, db, ui, saveUi, log, render, customTasks, findTask }
@@ -34,6 +35,13 @@ function setup() {
   if (Array.isArray(st.settings.types)) st.settings.types = Object.fromEntries(st.settings.types.map((k) => [k, 'in']));
   return st;
 }
+// The one list of players, used by Play and by a quick run of one task.
+export function rosterHtml() {
+  const st = setup();
+  return `<div class="blk"><div class="sec cap">Players<span class="mini"><button data-v="pcount" data-d="-1" aria-label="Fewer players">−</button><b>${st.names.length}</b><button data-v="pcount" data-d="1" aria-label="More players">+</button></span></div>
+      <div class="names">${st.names.map((p, i) => `<div class="nbox"><button class="swatch" style="background:${p.color}" data-v="pickColor" data-i="${i}" aria-label="Color"></button><input data-name="${i}" value="${esc(p.name)}" placeholder="Player ${i + 1}" maxlength="14" autocomplete="off" enterkeyhint="next"></div>`).join('')}</div></div>`;
+}
+export const rosterPlayers = () => playersFromNames(setup().names);
 const candidates = () => pool(C.db.tasks, setup().settings, C.store, C.customTasks());
 
 function setupHtml() {
@@ -43,10 +51,11 @@ function setupHtml() {
   const resume = S().current ? '<button class="resume" data-v="resume">GAME IN PROGRESS<span>RESUME ›</span></button>' : '';
   const tstate = (k) => s.types[k] || '';
   return `<div class="body">${resume}
-    <div class="blk"><div class="sec cap">Players<span class="mini"><button data-v="pcount" data-d="-1" aria-label="Fewer players">−</button><b>${st.names.length}</b><button data-v="pcount" data-d="1" aria-label="More players">+</button></span></div>
-      <div class="names">${st.names.map((p, i) => `<div class="nbox"><button class="swatch" style="background:${p.color}" data-v="pickColor" data-i="${i}" aria-label="Color"></button><input data-name="${i}" value="${esc(p.name)}" placeholder="Player ${i + 1}" maxlength="14" autocomplete="off" enterkeyhint="next"></div>`).join('')}</div></div>
+    ${rosterHtml()}
     <div class="blk"><div class="sec cap">Tasks<span class="mini"><button data-v="count" data-d="-1" aria-label="Fewer tasks">−</button><b>${s.count}</b><button data-v="count" data-d="1" aria-label="More tasks">+</button></span></div></div>
     <div class="blk"><div class="sec cap">Types · tap to include, again to leave out</div><div class="types">${['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework'].map((k) => `<button class="${tstate(k) === 'in' ? 'on' : tstate(k) === 'out' ? 'out' : ''}" data-v="type" data-k="${k}">${tstate(k) === 'out' ? 'NO ' : ''}${label(k)}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Setup · estimated</div><div class="types">${Object.entries({ none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' }).map(([k, l]) => `<button class="${(s.setup || []).includes(k) ? 'on' : ''}" data-v="psetup" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Length of one go · estimated</div><div class="types">${Object.entries({ u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' }).map(([k, l]) => `<button class="${(s.len || []).includes(k) ? 'on' : ''}" data-v="plen" data-k="${k}">${l}</button>`).join('')}</div></div>
     <div class="blk"><div class="sec cap">Tags · tap to include, again to leave out</div><div class="ptags">${Object.entries(s.tags || {}).map(([g, v]) => `<button class="tchip ${v}" data-tagset="${esc(g)}" data-mode="play">${v === 'out' ? 'NO ' : ''}${esc(g.replace(/-/g, ' '))}</button>`).join('')}<button class="tchip add" data-v="tagsOpen">+ TAGS</button></div></div>
     <div class="blk"><div class="sec cap">Options<button class="ii" data-v="info" aria-label="What these mean">i</button></div><div class="sws">${sw('home', 'Home-friendly', s.home)}${sw('skipPlayed', 'Skip played', s.skipPlayed)}${sw('rotate', 'Rotate Taskmaster', s.rotate)}${sw('secret', 'Secret reading', s.secret)}${sw('custom', 'My custom tasks', s.custom)}</div></div>
   </div>
@@ -88,7 +97,7 @@ function pointsHtml(g) {
   const rows = r.teams
     ? Object.keys(r.teams).map((k) => ({ key: k, name: `TEAM ${k}`, color: 'var(--ink)' }))
     : g.players.map((p) => ({ key: p.id, name: p.name, color: p.color, judge: p.id === judge }));
-  return `<div class="award"><div class="sec cap" style="margin:0 0 4px">Points</div>${rows.map((row) => `<div class="prow${row.judge ? ' judge' : ''}"><div class="nm" style="color:${row.color}">${esc(row.name)}</div><div class="pts">${[1, 2, 3, 4, 5].map((n) => `<button data-v="pts" data-k="${row.key}" data-n="${n}"${row.judge ? ' disabled' : ''}${!r.dq?.[row.key] && r.points?.[row.key] === n ? ` style="background:${row.color};color:#fff"` : ''}>${n}</button>`).join('')}<button class="x" data-v="bonus" data-k="${row.key}"${row.judge ? ' disabled' : ''}${r.bonus?.[row.key] ? ' style="background:var(--ink);color:var(--bg)"' : ''}>+1</button><button class="x" data-v="dq" data-k="${row.key}"${row.judge ? ' disabled' : ''}${r.dq?.[row.key] ? ' style="background:var(--red);color:#fff"' : ''}>DQ</button></div></div>`).join('')}</div>`;
+  return `<div class="award"><div class="sec cap" style="margin:0 0 4px">Points</div>${rows.map((row) => `<div class="prow${row.judge ? ' judge' : ''}"><div class="nm" style="color:${row.color}">${esc(row.name)}</div><div class="pts">${[1, 2, 3, 4, 5].map((n) => `<button data-v="pts" data-k="${row.key}" data-n="${n}"${row.judge ? ' disabled' : ''}${!r.dq?.[row.key] && r.points?.[row.key] === n ? ` style="background:${row.color};color:#fff"` : ''}>${n}</button>`).join('')}<button class="x" data-v="bonus" data-k="${row.key}"${row.judge ? ' disabled' : ''}${r.bonus?.[row.key] ? ' style="background:var(--ink);color:var(--bg)"' : ''}>+1</button><button class="x" data-v="dq" data-k="${row.key}"${row.judge ? ' disabled' : ''}${r.dq?.[row.key] ? ' style="background:var(--red);color:#fff"' : ''}>DQ</button>${r.teams ? '' : `<button class="x cam" data-r="cam" data-k="${row.key}" data-t="${g.taskIds[g.cur]}" aria-label="Add a photo or video">${ICON_CAM}</button>`}</div></div>`).join('')}</div>`;
 }
 
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -215,7 +224,7 @@ export function infoSheet() {
 export function confirmHtml() {
   const c = C.ui.confirm;
   if (!c) return '';
-  return `<div class="dim" data-v="cancelConfirm"></div><div class="confirm"><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p><div class="two"><button class="btn-line" data-v="cancelConfirm">CANCEL</button><button class="btn-red" data-v="${c.act}">${esc(c.button)}</button></div></div>`;
+  return `<div class="dim" data-v="cancelConfirm"></div><div class="confirm"><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p><div class="two"><button class="btn-line" data-v="cancelConfirm">CANCEL</button><button class="btn-red" ${c.r ? 'data-r' : 'data-v'}="${c.act}">${esc(c.button)}</button></div></div>`;
 }
 
 // ---------- custom task editor ----------
@@ -230,7 +239,8 @@ export function editorHtml() {
 // ---------- data ----------
 export function dataHtml() {
   const games = S().games.filter((g) => g.ended);
-  if (!games.length) return '<p class="empty">No games yet.<br>Finished games, winners and scores show up here, and are kept forever.</p>';
+  const played = tasksPlayedHtml();
+  if (!games.length) return played ? `<div class="body">${played}</div>` : '<p class="empty">No games yet.<br>Finished games, quick runs, scores, photos and videos show up here, and are kept forever.</p>';
   const people = new Map();
   for (const g of games) for (const p of g.players) people.set(p.id, { ...p, ...(people.get(p.id) || {}), name: p.name, color: p.color });
   const wins = {}; for (const g of games) wins[g.winner] = (wins[g.winner] || 0) + 1;
@@ -250,8 +260,23 @@ export function dataHtml() {
     <div class="kpis"><div><div class="cap">Games</div><div class="v">${games.length}</div></div><div><div class="cap">Tasks</div><div class="v">${tasksPlayed}</div></div><div><div class="cap">Avg length</div><div class="v">${avg}m</div></div></div>
     <div class="blk"><div class="sec cap">Wins · tap a name for their trend</div><div class="bars">${list.map((p) => `<button class="${p.id === sel ? 'sel' : ''}" data-v="trend" data-id="${p.id}"><span class="n" style="color:${p.color}">${esc(p.name)}</span><span class="bar"><i style="width:${(p.wins / max) * 100}%;background:${p.color}"></i></span><span class="v">${p.wins}</span></button>`).join('')}</div></div>
     <div class="blk"><div class="sec cap">${esc(selP?.name || '')}'s score by game</div><div class="trend"><svg width="100%" height="110" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${selP?.color}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${series.length === 1 ? `<circle cx="${W / 2}" cy="${H - 8 - (series[0] / hi) * (H - 20)}" r="4" fill="${selP?.color}"/>` : ''}</svg></div></div>
+    ${played}
     <div class="blk"><div class="sec cap">Every game · newest first</div><div class="hist">${[...games].reverse().map((g) => `<div><div class="top"><span>${esc(new Date(g.started).toLocaleDateString())} · ${g.taskIds.length} tasks</span><span style="color:${g.players.find((p) => p.id === g.winner)?.color}">★ ${esc(g.players.find((p) => p.id === g.winner)?.name || '')}</span></div><div class="sc">${g.players.map((p) => `${esc(p.name)} ${g.totals[p.id] ?? 0}`).join(' · ')}</div></div>`).join('')}</div></div>
   </div>`;
+}
+
+// Every task you have played, newest first. Tap one for its scores, photos and videos.
+function tasksPlayedHtml() {
+  const last = new Map();
+  for (const r of S().runs || []) last.set(r.taskId, Math.max(last.get(r.taskId) || 0, r.at));
+  for (const g of S().games || []) if (g.ended) for (const id of g.taskIds) last.set(id, Math.max(last.get(id) || 0, g.started));
+  if (!last.size) return '';
+  const media = S().media || [];
+  const rows = [...last.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => C.findTask(id)).filter(Boolean).map((t) => {
+    const n = media.filter((m) => m.taskId === t.id).length;
+    return `<button data-r="hist" data-id="${t.id}"><div class="top"><span>${t.no ? `#${t.no} · ` : ''}${esc(t.where || 'MINE')}</span><span>${C.store.timesPlayed(t.id)}×${n ? ` · ${n} MEDIA` : ''}</span></div><div class="sc">${esc(t.first.length > 70 ? `${t.first.slice(0, 70)}…` : t.first)}</div></button>`;
+  }).join('');
+  return `<div class="blk"><div class="sec cap">Tasks played · tap for scores, photos, videos</div><div class="hist">${rows}</div></div>`;
 }
 
 // ---------- events ----------
@@ -274,6 +299,7 @@ export function handle(el, e) {
     case 'tagsOpen': C.ui.sheetV = 'tags'; break;
     case 'count': { const s = setup(); s.settings.count = Math.min(20, Math.max(1, s.settings.count + Number(el.dataset.d))); C.store.put('setup', s); break; }
     case 'type': { const s = setup(); const k = el.dataset.k; const cur = s.settings.types[k]; if (!cur) s.settings.types[k] = 'in'; else if (cur === 'in') s.settings.types[k] = 'out'; else delete s.settings.types[k]; C.store.put('setup', s); break; }
+    case 'psetup': case 'plen': { const s = setup(); const f = v === 'psetup' ? 'setup' : 'len'; const a = s.settings[f] || []; const k = el.dataset.k; s.settings[f] = a.includes(k) ? a.filter((x) => x !== k) : [...a, k]; C.store.put('setup', s); break; }
     case 'info': showInfo = 'options'; break;
     case 'closeInfo': showInfo = null; break;
     case 'toggle': { const s = setup(); s.settings[el.dataset.k] = !s.settings[el.dataset.k]; C.store.put('setup', s); break; }

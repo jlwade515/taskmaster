@@ -83,3 +83,20 @@ Open: the keyboard closes after tapping a tag (offered to keep it open).
 | Tests | 28 unit pass; Library, full game and no-jump click-throughs pass, no console errors |
 
 Kept as is (ask to change): the "Rotate Taskmaster" option name and the TM badge on the judge.
+
+## Round 5 (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Tasks numbered by air date | Done | #1 is the first task aired; the Library is in that order; number shows on rows and the task |
+| Tags behind + TAGS | Done | Collapsed by default |
+| Red YOUR TIME **STARTS** NOW button | Done | Replaces the brief's closing line (still read out in the game envelope) and runs that one task |
+| Smart timers | Done | Countdown 1,704 (can't pause, only Cancel task) · stopwatch per player 1,335 (fastest/longest wins fill in points; 102 stop at a time limit) · knock-out 216 · no timer 1,421 (+ STOPWATCH) |
+| Players and scores | Done | One player list shared by Play and quick runs; the same 1–5 / +1 / DQ rows everywhere, now with a camera button |
+| Photos and videos | Done | Tagged to player, task and run or game, with date; rotate, crop, change player, save to phone, delete. Kept on the phone that took them |
+| Host setup | Done | Where it was on the show, how the brief was presented, Get ready checklist (EST), show notes (may spoil) |
+| Setup and length for every task | Done | All 4,460 tasks with a brief rated by helper agents; marked EST. Your own timings replace the length as you play |
+| Setup and Length filters | Done | Library filter panel and Play setup |
+| Data | Done | Tasks played list; each opens its history: quick runs and games, scores, photos, videos |
+| Tests | 39 unit pass; Library, game, no-jump and round 5 click-throughs pass at 402×874 and 375×667, light and dark, no console errors |
+
+Decided (override if needed): countdowns can't end early; quick runs are saved to Data next to games; a stopwatch that hits the time limit scores no auto points.

@@ -30,7 +30,7 @@ try:
   pg.fill('#tagq','water'); pg.wait_for_timeout(150); tap(pg,'#tres button:not(.dimtag)'); pg.fill('#tagq',''); pg.wait_for_timeout(150)
   print('after 2 tags:',pg.inner_text('.dfoot .btn-fill'),'| chips:',pg.locator('.tsel .tchip').all_inner_texts(),'| lit:',pg.locator('#tres button:not(.dimtag)').count())
   shot(pg,'03_tags'); print('done btn:',pg.inner_text('.dfoot .btn-fill'))
-  tap(pg,'.dfoot .btn-fill'); shot(pg,'03b_list'); pg.locator('.row .q').first.tap(); pg.wait_for_selector('.stags'); shot(pg,'03c_sheet'); tap(pg,'.stags button >> nth=2'); print('tag jump:',pg.get_attribute('#q','placeholder'),pg.inner_text('.fbtn'))
+  tap(pg,'.dfoot .btn-fill'); shot(pg,'03b_list'); pg.locator('.row .q').first.tap(); pg.wait_for_selector('.sheet'); pg.locator('[data-act=tagsToggle]').tap(); pg.wait_for_selector('.stags'); shot(pg,'03c_sheet'); tap(pg,'.stags button >> nth=2'); print('tag jump:',pg.get_attribute('#q','placeholder'),pg.inner_text('.fbtn'))
   tap(pg,'[data-act=filters]'); print('jump filter chips:',pg.locator('.tsel .tchip').all_inner_texts()); tap(pg,'.dfoot .btn-fill')
   print('placeholder:',pg.get_attribute('#q','placeholder'),'| badge:',pg.inner_text('.fbtn'))
   tap(pg,'[data-act=filters]'); tap(pg,'.dfoot .btn-line'); tap(pg,'.dfoot .btn-fill')
@@ -41,8 +41,8 @@ try:
   # play setup on iPhone SE: toggles don't move the screen
   pg.set_viewport_size({'width':375,'height':667}); tap(pg,'[data-tab=play]')
   pg.eval_on_selector('.body','e=>e.scrollTo(0,9999)'); pg.wait_for_timeout(100); before=st(pg,'.body')
-  tap(pg,'[data-v=toggle][data-k=skipPlayed]'); tap(pg,'[data-v=toggle][data-k=home]'); tap(pg,'[data-v=type][data-k=live]')
-  print('setup scroll kept:',before,st(pg,'.body')); shot(pg,'04_setup_se')
+  tap(pg,'[data-v=toggle][data-k=skipPlayed]'); tap(pg,'[data-v=toggle][data-k=home]'); print('after toggles:',st(pg,'.body')); tap(pg,'[data-v=psetup][data-k=props]'); print('after setup chip (tap scrolls it into view first):',st(pg,'.body')); b2=st(pg,'.body'); tap(pg,'[data-v=plen][data-k=u2]')
+  print('setup scroll kept:',b2,st(pg,'.body')); shot(pg,'04_setup_se')
   # play tags sheet
   pg.set_viewport_size({'width':402,'height':874}); tap(pg,'[data-v=tagsOpen]'); pg.fill('#tagq','water'); pg.wait_for_timeout(150); tap(pg,'#tres button'); tap(pg,'.tsel .tchip')
   shot(pg,'05_play_tags'); print('play tag chips:',pg.locator('.tsel .tchip').all_inner_texts(),'|',pg.inner_text('.sheet .btn-fill'))

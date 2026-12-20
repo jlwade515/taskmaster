@@ -79,3 +79,14 @@ test('with nothing typed, tag suggestions are things, not filler words', () => {
   assert.ok(!top.includes('most') && !top.includes('fastest'));
   assert.ok(top.includes('food') || top.includes('balls'));
 });
+
+test('setup and length filters', () => {
+  const store = { isHidden: () => false, isFav: () => false, avgTime: () => null };
+  const ts = [
+    { id: 1, flags: [], tags: [], hay: 'a', brief: [{ text: ['x'] }], est: { setup: 'none', length: 'u2' } },
+    { id: 2, flags: [], tags: [], hay: 'a', brief: [{ text: ['You have 20 minutes.'] }], est: { setup: 'props', length: 'u2' } },
+  ];
+  assert.deepEqual(filterTasks(ts, { setup: ['props'] }, store).map((t) => t.id), [2]);
+  assert.deepEqual(filterTasks(ts, { len: ['u2'] }, store).map((t) => t.id), [1]);
+  assert.deepEqual(filterTasks(ts, { len: ['10-30'] }, store).map((t) => t.id), [2]);
+});

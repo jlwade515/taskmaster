@@ -47,3 +47,12 @@ test('current game and players survive a reload', async () => {
   const b = createStore({ local, prefs: null }); await b.load();
   assert.equal(b.state.players[0].name, 'Justin'); assert.equal(b.state.current.cur, 2);
 });
+
+test('quick runs and real timings are kept', async () => {
+  const local = mem(); const s = createStore({ local, prefs: null });
+  await s.load();
+  s.addRun({ id: 'r1', taskId: 2 }); s.addTimes(2, [60, 0, 90]);
+  assert.equal(s.avgTime(2), 75); assert.equal(s.avgTime(3), null);
+  const s2 = createStore({ local, prefs: null }); await s2.load();
+  assert.equal(s2.state.runs.length, 1); assert.deepEqual(s2.state.times[2], [60, 90]);
+});

@@ -1,3 +1,4 @@
+import { lengthOf, setupOf } from './timer.js';
 // Game rules: picking tasks, judges, scoring, ties. No DOM, unit tested.
 export const COLORS = ['#2F6FDE', '#C2387A', '#2E8B57', '#D9822B', '#7A4FC4', '#1F8A9A', '#8A6A1C', '#5A5A5A'];
 export const TYPE_KEYS = ['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework', 'social', 'solo', 'split', 'special'];
@@ -24,7 +25,9 @@ export function pool(tasks, settings, store, customTasks = []) {
     && (!inc.length || inc.some((k) => matchesType(t, k)))
     && !exc.some((k) => matchesType(t, k))
     && (!tg.inc.length || tg.inc.some((g) => t.tags.includes(g)))
-    && !tg.exc.some((g) => t.tags.includes(g)));
+    && !tg.exc.some((g) => t.tags.includes(g))
+    && (!settings.setup?.length || settings.setup.includes(setupOf(t).level))
+    && (!settings.len?.length || settings.len.includes(lengthOf(t, store.avgTime?.(t.id)).bucket)));
 }
 
 export function shuffle(arr, rand = Math.random) {

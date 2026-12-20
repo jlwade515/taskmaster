@@ -1,6 +1,8 @@
 import { createStore } from './store.js';
 import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel } from './lib.js';
-import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput } from './views.js';
+import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
+import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, ICON_CAM } from './run.js';
+import { lengthOf, setupOf, shownBrief, LEN_LABEL, SETUP_LABEL } from './timer.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
@@ -12,11 +14,11 @@ const trace = [];
 const log = (a, d) => { trace.push([new Date().toISOString().slice(11, 19), a, d ?? '']); if (trace.length > 200) trace.shift(); };
 
 // ---------- ui state (survives reload) ----------
-let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], tags: [], query: '', theme: 'auto', scroll: {}, limit: 60 };
+let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], tags: [], setup: [], len: [], query: '', theme: 'auto', scroll: {}, limit: 60, views: {} };
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
 // Dialogs and sheets never reopen by themselves after a reload.
-for (const k of ['confirm', 'sheetV', 'filter']) delete ui[k];
-ui.tags ||= []; ui.scroll ||= {};
+for (const k of ['confirm', 'sheetV', 'filter', 'crop', 'tagsOpen', 'view']) delete ui[k];
+ui.tags ||= []; ui.setup ||= []; ui.len ||= []; ui.scroll ||= {}; ui.views ||= {};
 const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
 
 let db = { tasks: [], shows: [], source: null };
@@ -40,6 +42,8 @@ const ICON = {
   data: '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="12" width="4" height="7" fill="currentColor"/><rect x="9" y="7" width="4" height="12" fill="currentColor"/><rect x="15" y="3" width="4" height="16" fill="currentColor"/></svg>',
 };
 
+const SETUP_SHORT = { none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' };
+const LEN_SHORT = { u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' };
 const SCOPES = [['all', 'ALL'], ['fav', '★'], ['mine', 'MINE'], ['hidden', 'HIDDEN']];
 const FMTS = ['prize', 'filmed', 'live', 'homework'];
 const TYPES = INFO_TYPE.map(([k]) => k);
@@ -47,7 +51,7 @@ const activeLabel = () => {
   const bits = [ui.scope !== 'all' ? (ui.scope === 'fav' ? '★' : ui.scope.toUpperCase()) : null, ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.name : null, ...ui.fmt.map(label), ...ui.types.map((k) => TYPE_SHORT[k] || label(k))].filter(Boolean);
   return bits.length ? ` · ${esc(bits.join(', '))}` : '';
 };
-const filtersOn = () => ui.fmt.length || ui.types.length || ui.tags.length || ui.show != null || ui.scope !== 'all';
+const filtersOn = () => ui.fmt.length || ui.types.length || ui.tags.length || ui.setup.length || ui.len.length || ui.show != null || ui.scope !== 'all';
 let tagIdx = null;
 const tags = () => (tagIdx ||= tagIndex(libTasks()));
 const ii = (k) => `<button class="ii" data-act="info" data-k="${k}" aria-label="What these mean">i</button>`;
@@ -64,7 +68,7 @@ function rowHtml(t) {
     ...chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`),
   ].join('');
   const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : '';
-  return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
+  return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${t.no ? `<span class="no">#${t.no}</span> ` : ''}${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
 }
 
 function libraryHtml() {
@@ -72,27 +76,33 @@ function libraryHtml() {
   const noun = `${ui.scope === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
   const showCode = ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.code : null;
   const hiddenN = Object.keys(store.state.hidden).length;
-  const nOn = ui.fmt.length + ui.types.length + ui.tags.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
+  const nOn = ui.fmt.length + ui.types.length + ui.tags.length + ui.setup.length + ui.len.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
   const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn${nOn ? ' on' : ''}" data-act="filters" aria-label="Filters">${ICON.filter}${nOn ? `<span>${nOn}</span>` : ''}</button></div></div>
     <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
 }
 
+const estTag = (x) => (x.est ? '<i class="est">EST</i>' : '');
 function taskSheet(t) {
   const played = store.timesPlayed(t.id);
   const fav = store.isFav(t.id); const hid = store.isHidden(t.id);
   const types = [t.format, ...t.flags].filter(Boolean).map(label);
   if (t.home) types.push('HOME-FRIENDLY');
   const brief = t.brief.length
-    ? t.brief.map((b) => `${b.note ? `<div class="cap note">${esc(b.note)}</div>` : ''}<div class="brief">${b.text.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')
+    ? shownBrief(t).map((b) => `${b.note ? `<div class="cap note">${esc(b.note)}</div>` : ''}<div class="brief">${b.text.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')
     : `<div class="brief">${esc(t.title)}</div><div class="cap note">Exact wording not revealed on the show</div>`;
+  const len = lengthOf(t, store.avgTime(t.id)); const su = setupOf(t);
+  const nMedia = (store.state.media || []).filter((m) => m.taskId === t.id).length;
+  const open = ui.tagsOpen === t.id;
   return `<div class="dim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Task"><div class="grab"></div>
-    <div class="shead"><div class="m"><span class="chip show">${esc(t.where || t.showName)}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+    <div class="shead"><div class="m">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || t.showName || 'MINE')}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
       <div class="sicons">${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
     ${brief}
-    <div class="facts"><div><div class="cap">Aired</div><div class="v">${t.custom ? 'Yours' : esc(fmtDate(t.aired))}</div></div><div><div class="cap">Show</div><div class="v">${esc(t.showName)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
-    ${t.tags.length ? `<div class="stags">${t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('')}</div>` : ''}
+    <div class="facts"><div><div class="cap">Length</div><div class="v">${esc(len.text)}${estTag(len)}</div></div><div><div class="cap">Setup</div><div class="v">${esc(su.text)}${estTag(su)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
+    <div class="row2"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button></div>
+    ${open ? `<div class="stags">${t.tags.length ? t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('') : '<span class="muted">No tags</span>'}</div>` : ''}
+    ${t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : '<div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div>'}</div>`;
 }
 
@@ -123,6 +133,8 @@ function filtersDrop() {
     <div class="sec cap">Show me</div><div class="opts o4">${SCOPES.map(([k, l]) => opt('scope', k, l, ui.scope === k)).join('')}</div>
     <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => opt('fmt', k, label(k), ui.fmt.includes(k))).join('')}</div>
     <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => opt('type', k, TYPE_SHORT[k] || label(k), ui.types.includes(k))).join('')}</div>
+    <div class="sec cap">Setup · estimated</div><div class="opts o4">${Object.entries(SETUP_SHORT).map(([k, l]) => opt('setf', k, l, ui.setup.includes(k))).join('')}</div>
+    <div class="sec cap">Length of one go · estimated until you play it</div><div class="opts o4">${Object.entries(LEN_SHORT).map(([k, l]) => opt('lenf', k, l, ui.len.includes(k))).join('')}</div>
     <div class="sec cap">Tags · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()} tasks` : `${tags().length.toLocaleString()} tags`}</div>${tagPicker('lib', libSel())}
     <div class="sec cap">Show</div><div class="opts o6">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
     </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()}` : libTasks().length.toLocaleString()}</button></div></div>`;
@@ -174,24 +186,30 @@ function render() {
   const focus = act && $app.contains(act) && act.id ? { id: act.id, start: act.selectionStart, end: act.selectionEnd } : act?.dataset?.name != null ? { name: act.dataset.name } : null;
   saveUi();
   applyTheme();
-  const main = ui.editor ? editorHtml() : ui.tab === 'library' ? libraryHtml() : ui.tab === 'play' ? playHtml() : dataHtml();
+  const vw = !ui.editor && viewOn();
+  const main = vw ? viewHtml(vw) : ui.editor ? editorHtml() : ui.tab === 'library' ? libraryHtml() : ui.tab === 'play' ? playHtml() : dataHtml();
   const inGame = ui.tab === 'play' && store.state.current && !ui.playView;
-  const back = ui.editor ? 'cancelEditor' : inGame ? 'toSetup' : ui.tab === 'play' && ui.playView === 'preview' ? 'toSetupPick' : null;
-  const title = ui.editor ? 'New task' : ui.tab === 'library' ? 'Your Time Starts Now' : ui.tab === 'play' ? playTitle() : 'Data';
+  const back = vw ? (viewBack(vw) && 'viewBack') : ui.editor ? 'cancelEditor' : inGame ? 'toSetup' : ui.tab === 'play' && ui.playView === 'preview' ? 'toSetupPick' : null;
+  const title = vw ? viewTitle(vw) : ui.editor ? 'New task' : ui.tab === 'library' ? 'Your Time Starts Now' : ui.tab === 'play' ? playTitle() : 'Data';
   const t = sheet?.kind === 'task' ? findTask(sheet.id) : null;
   $app.innerHTML = `
-    <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : `<span class="mk">${ICON.mark}</span>`}<span class="t">${esc(title)}</span>${ui.tab === 'library' && !ui.editor ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
+    <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : `<span class="mk">${ICON.mark}</span>`}<span class="t">${esc(title)}</span>${ui.tab === 'library' && !ui.editor && !vw ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
     ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
-    ${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
-    ${toast ? `<div class="toast"><span>${esc(toast.text)}</span><button data-act="undo">UNDO</button></div>` : ''}`;
+    ${viewSheets()}${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
+    ${toast ? `<div class="toast"><span>${esc(toast.text)}</span>${toast.undo ? '<button data-act="undo">UNDO</button>' : ''}</div>` : ''}`;
   renderedTab = ui.tab;
   placeDrop();
   for (const sel of SCROLLERS) { const n = $app.querySelector(sel); const v = ui.scroll[`${ui.tab}|${sel}`]; if (n && v) n.scrollTop = v; }
   if (focus) { const f = focus.id ? document.getElementById(focus.id) : document.querySelector(`[data-name="${focus.name}"]`); if (f) { f.focus({ preventScroll: true }); try { if (focus.start != null) f.setSelectionRange(focus.start, focus.end); } catch {} } }
   watchSentinel();
+  afterRender();
+  // A note with nothing to undo fades by itself.
+  clearTimeout(toastT);
+  if (toast && !toast.undo) { const mine = toast; toastT = setTimeout(() => { if (toast === mine) { toast = null; document.querySelector('.toast')?.remove(); } }, 2600); }
 }
+let toastT;
 
 // The filter panel hangs from the search bar down to the tab bar, so nothing is cut off.
 function placeDrop() {
@@ -226,8 +244,10 @@ function updateRow(id) {
 }
 
 $app.addEventListener('click', async (e) => {
+  const rEl = e.target.closest('[data-r]');
+  if (rEl) { if (toast) toast = null; if (rEl.dataset.r === 'host' || rEl.dataset.r === 'hist') sheet = null; await handleRun(rEl); return; }
   const vEl = e.target.closest('[data-v]');
-  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]')?.contains(vEl)) {
+  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-setf],[data-lenf],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]')?.contains(vEl)) {
     if (vEl.tagName === 'FORM') return;
     if (toast) toast = null;
     const handled = handle(vEl, e);
@@ -236,7 +256,7 @@ $app.addEventListener('click', async (e) => {
   }
   const th = e.target.closest('[data-theme-set]');
   if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
-  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]');
+  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-setf],[data-lenf],[data-show],[data-open],[data-tagadd],[data-tagset],[data-tagjump]');
   if (!el) return;
   const id = /^c/.test(el.dataset.id || '') ? el.dataset.id : Number(el.dataset.id);
   if (toast && el.dataset.act !== 'undo') toast = null;
@@ -246,8 +266,10 @@ $app.addEventListener('click', async (e) => {
   if (el.dataset.scope) { ui.scope = el.dataset.scope; return refresh(`scope:${ui.scope}`); }
   if (el.dataset.fmt) { ui.fmt = tog(ui.fmt, el.dataset.fmt); return refresh(`fmt:${ui.fmt}`); }
   if (el.dataset.type) { ui.types = tog(ui.types, el.dataset.type); return refresh(`type:${ui.types}`); }
+  if (el.dataset.setf) { ui.setup = tog(ui.setup, el.dataset.setf); return refresh(`setup:${ui.setup}`); }
+  if (el.dataset.lenf) { ui.len = tog(ui.len, el.dataset.lenf); return refresh(`len:${ui.len}`); }
   // A tag on a task opens the Library with just that tag.
-  if (el.dataset.tagjump) { ui.scope = 'all'; ui.fmt = []; ui.types = []; ui.show = null; ui.query = ''; ui.tags = [el.dataset.tagjump]; sheet = null; return refresh(`tagjump:${el.dataset.tagjump}`); }
+  if (el.dataset.tagjump) { ui.scope = 'all'; ui.fmt = []; ui.types = []; ui.setup = []; ui.len = []; ui.show = null; ui.query = ''; ui.tags = [el.dataset.tagjump]; sheet = null; return refresh(`tagjump:${el.dataset.tagjump}`); }
   if (el.dataset.tagadd || el.dataset.tagset) {
     const g = el.dataset.tagadd || el.dataset.tagset;
     if (el.dataset.mode === 'lib') { ui.tags = ui.tags.includes(g) ? ui.tags.filter((x) => x !== g) : [...ui.tags, g]; return refresh(`tags:${ui.tags}`); }
@@ -265,9 +287,12 @@ $app.addEventListener('click', async (e) => {
     case 'unhide': store.toggleHidden(id); log('unhide', id); sheet = null; refilter(); return render();
     case 'undo': if (toast?.undo) { store.toggleHidden(toast.undo); log('undo-hide', toast.undo); } toast = null; refilter(); return render();
     case 'shows': sheet = { kind: 'shows' }; return render();
+    case 'tagsToggle': ui.tagsOpen = ui.tagsOpen === id ? null : id; return render();
+    case 'go': { const t = findTask(id); if (!t) return; sheet = null; ui.tagsOpen = null; startRun(t); return render(); }
+    case 'viewBack': await handleRun({ dataset: { r: 'back' } }); return;
     case 'info': sheet = { kind: 'info', k: el.dataset.k, back: sheet?.kind === 'filters' }; return render();
     case 'filters': sheet = sheet?.kind === 'filters' ? null : { kind: 'filters' }; return render();
-    case 'clearFilters': ui.fmt = []; ui.types = []; ui.tags = []; ui.show = null; ui.scope = 'all'; tagQuery = ''; saveUi(); refilter(); return render();
+    case 'clearFilters': ui.fmt = []; ui.types = []; ui.tags = []; ui.setup = []; ui.len = []; ui.show = null; ui.scope = 'all'; tagQuery = ''; saveUi(); refilter(); return render();
     case 'newTask': ui.editor = { text: '', types: [], home: true }; return render();
     case 'cancelEditor': ui.editor = null; return render();
     case 'toSetup': ui.playView = 'setup'; return render();
@@ -325,6 +350,7 @@ function playTagToggle(g, add) {
   store.put('setup', st); log('play-tag', `${g}:${t[g] || 'off'}`);
 }
 function afterCustomChange() { custom = prepareCustom(store.state.custom); tagIdx = null; refilter(); }
+initRun({ store, ui, saveUi, log, render: () => render(), findTask, openTask: (id) => { sheet = { kind: 'task', id }; }, closeSheet: () => { sheet = null; }, setToast: (text) => { toast = { text }; }, parseId: (x) => (/^c/.test(x) ? x : Number(x)), rosterHtml: () => rosterHtml(), rosterPlayers: () => rosterPlayers() });
 initViews({ store, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
 
 await store.load();

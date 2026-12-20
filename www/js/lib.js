@@ -1,3 +1,4 @@
+import { lengthOf, setupOf } from './timer.js';
 // Task data helpers: filtering, labels, search. No DOM here so it can be unit tested.
 export const FORMATS = ['prize', 'filmed', 'live', 'homework'];
 export const FLAGS = ['team', 'solo', 'creative', 'mental', 'physical', 'social', 'split', 'special', 'tiebreak'];
@@ -10,18 +11,20 @@ export function prepare(data) {
   tagKinds = data.tagKinds || {};
   const shows = new Map(data.shows.map((s) => [s.id, s]));
   const tasks = data.tasks.filter((t) => !t.parent).map((t) => {
-    const first = t.brief.flatMap((b) => b.text).join(' ').replace(/\s*\n\s*/g, ' ') || t.title || '';
+    const first = t.brief.flatMap((b) => b.text).join(' ').replace(/\s*\n\s*/g, ' ').replace(/\s*your time starts now\.?\s*$/i, '') || t.title || '';
     const show = shows.get(t.show);
     const where = [show?.code, [t.season, t.episode != null ? `E${t.episode}` : null].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
     const hay = [t.title, ...t.brief.flatMap((b) => b.text), ...t.tags, show?.name, show?.code, where].join(' ').toLowerCase();
     return { ...t, first, where, showName: show?.name || '', hay };
   });
+  // Numbered in air-date order, so the Library starts at #1.
+  tasks.sort((a, b) => (a.no ?? 1e9) - (b.no ?? 1e9));
   return { tasks, shows: data.shows, source: data.source };
 }
 
 // scope: 'all' | 'fav' | 'mine' | 'hidden'. Within Format or Type, any picked one matches;
 // Format and Type and Show must all match. 'home' counts as a type.
-export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], tags = [], query = '' }, store) {
+export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], tags = [], setup = [], len = [], query = '' }, store) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     const hidden = store.isHidden(t.id);
@@ -33,6 +36,8 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
     if (fmt.length && !fmt.includes(t.format)) return false;
     if (types.length && !types.some((k) => (k === 'home' ? t.home : t.flags.includes(k)))) return false;
     if (tags.length && !tags.every((g) => t.tags.includes(g))) return false;
+    if (setup.length && !setup.includes(setupOf(t).level)) return false;
+    if (len.length && !len.includes(lengthOf(t, store.avgTime?.(t.id)).bucket)) return false;
     return words.every((w) => t.hay.includes(w));
   }).map((t, i) => [t, rank(t, query.toLowerCase().trim(), i)]).sort((a, b) => a[1] - b[1]).map(([t]) => t);
 }

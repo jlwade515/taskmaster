@@ -11,8 +11,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = process.argv[2] || path.join(root, 'build', 'tmidb');
 const table = async (name) => readTable(await readFile(path.join(dir, `tmidb_table_${name}.sql`), 'utf8')).rows;
 
-const [tasks, briefs, shows, seasons, episodes] = await Promise.all(
-  ['tasks', 'task_briefs', 'shows', 'seasons', 'episodes'].map(table));
+const [tasks, briefs, shows, seasons, episodes, locations, spaces] = await Promise.all(
+  ['tasks', 'task_briefs', 'shows', 'seasons', 'episodes', 'locations', 'location_spaces'].map(table));
+const locName = new Map(locations.map((l) => [l.id, l.name]));
+const spaceName = new Map(spaces.map((x) => [x.id, x.name]));
+const ids = (v) => (v || '').split('|').filter(Boolean).map(Number);
 
 const CODES = {
   'United Kingdom': 'UK', UK: 'UK', England: 'UK', 'Great Britain': 'UK', Australia: 'AU', 'New Zealand': 'NZ',
@@ -48,6 +51,10 @@ const seasonLabel = (s) => {
 };
 
 let noBrief = 0;
+// Per-task estimates (setup level, attempt length, items to get ready), rated once by reading every brief.
+// They are estimates and the app marks them EST; your own timings replace the length as you play.
+let EST = {};
+try { EST = JSON.parse(await readFile(path.join(root, 'data', 'estimates.json'), 'utf8')); } catch {}
 // What kind of word each tag is: n = thing, v = action, d = describing word.
 const tagKinds = {};
 const out = [];
@@ -90,8 +97,23 @@ for (const t of tasks) {
     bonus: !!t.bonus_points_available,
     deduction: !!t.deduction_points_available,
     tags: [...pipes(t.noun_tags), ...pipes(t.verb_tags), ...pipes(t.descriptor_tags)],
+    props: pipes(t.noun_tags),
+    order: t.sort_order ?? null,
+    presentation: t.task_brief_presentation || null,
+    notes: pipes(t.notes),
+    places: [...ids(t.spaces).map((i) => spaceName.get(i)), ...(t.spaces ? [] : ids(t.locations).map((i) => locName.get(i)))].filter(Boolean),
+    lastStanding: !!t.last_one_standing_wins,
+    winnerTakesAll: !!t.winner_takes_all,
+    est: EST[t.id] ? { setup: EST[t.id].s, length: EST[t.id].l } : null,
+    need: EST[t.id]?.n || [],
   });
 }
+
+// Number every task in the order it aired: air date, then episode, then its place in the episode.
+// Tasks with no air date (unaired) come last, in source order.
+const byAir = [...out].sort((a, b) => (a.aired ? 0 : 1) - (b.aired ? 0 : 1) || (a.aired || '').localeCompare(b.aired || '')
+  || (a.show - b.show) || ((a.episode ?? 99) - (b.episode ?? 99)) || ((a.order ?? 99) - (b.order ?? 99)) || (a.id - b.id));
+byAir.forEach((t, i) => { t.no = i + 1; });
 
 const data = {
   source: {
@@ -107,7 +129,14 @@ const data = {
   tasks: out,
 };
 await mkdir(path.join(root, 'www', 'data'), { recursive: true });
+// Host setup details are big and only needed when you open one, so they live in their own file.
+const details = {};
+for (const t of out) {
+  if (t.presentation || t.notes.length || t.places.length) details[t.id] = { presentation: t.presentation, notes: t.notes, places: t.places };
+  delete t.presentation; delete t.notes; delete t.places;
+}
 await writeFile(path.join(root, 'www', 'data', 'tasks.json'), JSON.stringify(data));
+await writeFile(path.join(root, 'www', 'data', 'details.json'), JSON.stringify(details));
 console.log('Shows:', showOut.map((s) => `${s.code}=${s.name} (${s.country})`).join(' | '));
 console.log('Counts:', JSON.stringify(data.counts));
 const fmt = {}; for (const t of out) fmt[t.format] = (fmt[t.format] || 0) + 1;
