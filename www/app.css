@@ -327,3 +327,17 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--i
 .hist>button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;color:var(--ink);font:inherit}
 .hist>button:last-child{border-bottom:0}
 .opts button.out{background:var(--ink);color:var(--bg)}
+.tref{margin:0 16px;background:var(--bg2);padding:10px 12px;font-size:16px;line-height:1.35}
+.tref p+p{margin-top:6px}
+.blk>textarea.field.ed{flex:none;min-height:0;font-size:16px}
+.sheet textarea.field.ed{min-height:0}
+.eits{margin:0 16px;display:flex;flex-direction:column;gap:6px}
+.eit{display:flex;gap:6px;align-items:flex-start}
+.eit .field{flex:1;height:44px;min-height:0;margin:0;width:auto}
+.eit textarea.field{height:96px}
+.eit .x{width:44px;height:44px;flex:none;background:var(--bg2);border:0;color:var(--ink2);font-size:16px;padding:0}
+.eits .more{margin:4px 0 0}
+.act .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.pill.wide{margin:0 16px;flex:none;width:calc(100% - 32px)}
+.hist .top .mini2{font-size:11px}
+.hist .top .muted{font:500 11px Archivo;letter-spacing:.12em}

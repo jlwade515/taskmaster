@@ -19,8 +19,8 @@ try:
   print('drop top=sbar bottom:',round(d['y'])==round(sb['y']+sb['height']),'| drop bottom=tabs top:',round(d['y']+d['height'])==round(t['y']))
   print('footer visible:',pg.locator('.dfoot').is_visible()); shot(pg,'02_drop')
   pg.eval_on_selector('.dscroll','e=>e.scrollTo(0,9999)'); pg.wait_for_timeout(100); before=st(pg,'.dscroll')
-  tap(pg,'.drop [data-show="1"]'); print('drop scroll kept:',before,st(pg,'.dscroll'))
-  tap(pg,'.drop [data-type=home]'); print('drop scroll kept 2:',before,st(pg,'.dscroll'))
+  tap(pg,'.drop [data-ff=show][data-k="1"]'); print('drop scroll kept:',before,st(pg,'.dscroll'))
+  pg.locator('.drop [data-ff=types][data-k=home]').scroll_into_view_if_needed(); b2=st(pg,'.dscroll'); tap(pg,'.drop [data-ff=types][data-k=home]'); print('drop scroll kept 2:',b2,st(pg,'.dscroll'))
   # tags
   pg.eval_on_selector('.dscroll','e=>e.scrollTo(0,0)'); pg.fill('#tagq','ballo'); pg.wait_for_timeout(150)
   print('tag results:',pg.locator('#tres button').first.inner_text().replace('\n',' '))

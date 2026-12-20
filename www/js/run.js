@@ -1,6 +1,6 @@
 // Run one task right now (the red YOUR TIME STARTS NOW button), host setup, a task's history,
 // and the photo/video viewer. app.js owns the shell; views.js owns Play.
-import { esc } from './lib.js';
+import { esc, paras } from './lib.js';
 import { timerFor, fmt, pointsFromTimes } from './timer.js';
 import { scoreOf } from './game.js';
 import { putFile, getFile, delFile, dropUrl, hydrate, videoLength, rotateBlob, cropBlob, saveOut, askPersist } from './media.js';
@@ -11,6 +11,7 @@ const S = () => C.store.state;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const media = () => S().media || [];
 const putMedia = (list) => C.store.put('media', list);
+export const ICON_PEN = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L15.5 4.5l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="1.6"/></svg>';
 const CAM = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-2.5h6L17 7h4v12H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 export const ICON_CAM = CAM;
 let msg = '';
@@ -19,7 +20,7 @@ const run = () => S().run;
 const saveRun = (r) => C.store.put('run', r);
 // Each tab keeps its own open screen, so switching tabs and back lands where you were.
 const view = () => (C.ui.views ||= {})[C.ui.tab] || null;
-const go = (v) => { (C.ui.views ||= {})[C.ui.tab] = v; C.saveUi(); };
+const go = (v) => { (C.ui.views ||= {})[C.ui.tab] = v; C.ui.newScreen = true; C.saveUi(); };
 const title = (t) => (t.title || t.first || '').toUpperCase();
 
 // ---------- details for host setup (loaded on first use) ----------
@@ -112,21 +113,82 @@ function scoreHtml(r, t) {
 }
 
 // ---------- host setup ----------
+// What the host setup says before any edit: the show's records and the estimated checklist.
+function originalOf(t) {
+  const d = details?.[t.id] || {};
+  return { brief: (t._base?.brief || t.brief).flatMap((b) => b.text), places: (d.places || []).join(', '), presentation: d.presentation || '', need: t._base?.need || t.need || [], notes: d.notes || [] };
+}
+const FIELD_NAME = { brief: 'Task text', places: 'Where on the show', presentation: 'How it was presented', need: 'Get ready', notes: 'Show notes' };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Save a new version: keep only what differs from the original.
+function saveEdit(t, next, label) {
+  const o = originalOf(t); const prev = C.store.currentEdit(t.id) || {};
+  const snap = {};
+  for (const k of Object.keys(FIELD_NAME)) if (next[k] !== undefined && !same(next[k], o[k])) snap[k] = next[k];
+  const changed = Object.keys(FIELD_NAME).filter((k) => !same(snap[k], prev[k]));
+  if (!changed.length && !label) return false;
+  const v = Object.keys(snap).length ? snap : null;
+  C.store.addEdit(t.id, { at: Date.now(), snap: v, changed, label: label || null });
+  C.applyEdit(t, v); C.refilter(); C.log('edit', `${t.id}:${changed.join(',')}`);
+  return true;
+}
+const shownHost = (t) => { const o = originalOf(t); const e = t.edit || {}; return { ...o, ...e }; };
+
 function hostHtml(t) {
   if (!details) loadDetails();
-  const d = details?.[t.id] || {};
-  const need = t.need || [];
+  if (C.ui.hostEdit) return hostEditHtml(t);
+  const h = shownHost(t);
+  const need = h.need;
   const checks = (C.ui.checks ||= {})[t.id] || {};
   const left = need.filter((_, i) => !checks[i]).length;
-  const notes = d.notes || [];
-  const all = C.ui.allNotes === t.id;
+  const notes = h.notes;
+  const open = !!C.ui.notesOpen;
   const p = (x) => (x ? `<p class="ptext">${esc(x)}</p>` : '<p class="ptext muted">Not recorded</p>');
+  const wait = '<p class="ptext muted">Loading…</p>';
   return `<div class="body">
-    <div class="blk"><div class="sec cap">Where on the show</div>${details ? p((d.places || []).join(', ')) : '<p class="ptext muted">Loading…</p>'}</div>
-    <div class="blk"><div class="sec cap">How the brief was presented</div>${details ? p(d.presentation) : '<p class="ptext muted">Loading…</p>'}</div>
-    <div class="blk"><div class="sec cap">Get ready${need.length ? '<i class="est">EST</i>' : ''}</div>${need.length ? `<div class="cks">${need.map((x, i) => `<button class="ck${checks[i] ? ' on' : ''}" data-r="check" data-i="${i}"><span class="box">${checks[i] ? '✓' : ''}</span>${esc(x)}</button>`).join('')}</div>` : '<p class="ptext muted">Nothing to get ready</p>'}</div>
-    ${notes.length ? `<div class="blk"><div class="sec cap">Show notes · may spoil it</div>${(all ? notes : notes.slice(0, 1)).map((n) => `<p class="ptext">${esc(n)}</p>`).join('')}${notes.length > 1 && !all ? `<button class="more" data-r="allNotes">SHOW ALL ${notes.length} NOTES</button>` : ''}</div>` : ''}
+    <div class="blk"><div class="sec cap">Task${t.no ? ` #${t.no}` : ''}${t.edit ? ' · edited' : ''}</div><div class="tref">${h.brief.map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Where on the show</div>${details ? p(h.places) : wait}</div>
+    <div class="blk"><div class="sec cap">How the brief was presented</div>${details ? p(h.presentation) : wait}</div>
+    <div class="blk"><div class="sec cap">Get ready${need.length && !t.edit?.need ? '<i class="est">EST</i>' : ''}</div>${need.length ? `<div class="cks">${need.map((x, i) => `<button class="ck${checks[i] ? ' on' : ''}" data-r="check" data-i="${i}"><span class="box">${checks[i] ? '✓' : ''}</span>${esc(x)}</button>`).join('')}</div>` : '<p class="ptext muted">Nothing to get ready</p>'}</div>
+    ${notes.length ? `<div class="blk"><div class="sec cap">Show notes · may spoil it</div>${open ? `${notes.map((n) => `<p class="ptext">${esc(n)}</p>`).join('')}<button class="more" data-r="notes">HIDE NOTES</button>` : `<button class="pill wide" data-r="notes">SHOW ${notes.length} NOTE${notes.length > 1 ? 'S' : ''}</button>`}</div>` : ''}
+    ${historyHtml(t)}
   </div><div class="act"><div class="msg"></div><button class="btn" data-r="back">${need.length ? (left ? `DONE · ${left} TO CHECK` : 'DONE · ALL READY') : 'DONE'}</button></div>`;
+}
+
+function historyHtml(t) {
+  const list = C.store.editsOf(t.id);
+  if (!list.length) return '';
+  const day = (ms) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const rows = list.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<div><div class="top"><span>${esc(day(e.at))}</span>${i === list.length - 1 ? '<span class="muted">NOW</span>' : `<button class="mini2" data-r="revert" data-i="${i}">REVERT</button>`}</div><div class="sc">${esc(e.label || e.changed.map((k) => FIELD_NAME[k]).join(', ') || 'No change')}</div></div>`).join('');
+  const orig = `<div><div class="top"><span>Original · from the show</span>${C.store.currentEdit(t.id) ? '<button class="mini2" data-r="revert" data-i="-1">REVERT</button>' : '<span class="muted">IN USE</span>'}</div><div class="sc">Everything as the source has it</div></div>`;
+  return `<div class="blk"><div class="sec cap">Edit history</div><div class="hist">${rows}${orig}</div></div>`;
+}
+
+function hostEditHtml(t) {
+  const d = C.ui.hostEdit;
+  const ta = (k, h) => `<textarea class="field ed" style="height:${h}px" data-he="${k}">${esc(d[k])}</textarea>`;
+  const items = (k, ph, add) => `<div class="eits">${d[k].map((x, i) => `<div class="eit">${k === 'notes' ? `<textarea class="field ed" data-he="${k}" data-i="${i}" style="height:96px">${esc(x)}</textarea>` : `<input class="field ed" data-he="${k}" data-i="${i}" value="${esc(x)}" placeholder="${ph}" autocomplete="off">`}<button class="x" data-r="heDel" data-k="${k}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}<button class="more" data-r="heAdd" data-k="${k}">${add}</button></div>`;
+  return `<div class="body">
+    <div class="blk"><div class="sec cap">Task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>${ta('brief', 170)}</div>
+    <div class="blk"><div class="sec cap">Where on the show</div>${ta('places', 56)}</div>
+    <div class="blk"><div class="sec cap">How the brief was presented</div>${ta('presentation', 90)}</div>
+    <div class="blk"><div class="sec cap">Get ready</div>${items('need', 'Item', '+ ADD ITEM')}</div>
+    <div class="blk"><div class="sec cap">Show notes</div>${items('notes', 'Note', '+ ADD NOTE')}</div>
+  </div><div class="act"><div class="msg">${esc(msg)}</div><div class="two"><button class="btn-line" data-r="heCancel">CANCEL</button><button class="btn-fill" data-r="heSave">SAVE</button></div></div>`;
+}
+function editTextSheet() {
+  const d = C.ui.textEdit; const t = d && C.findTask(d.id);
+  if (!t) return '';
+  return `<div class="dim" data-r="etCancel"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Edit task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>
+    <textarea class="field ed" style="height:230px;margin:10px 0 0;width:100%" data-he="text">${esc(d.text)}</textarea>
+    <div class="two" style="margin-top:12px"><button class="btn-line" data-r="etCancel">CANCEL</button><button class="btn-fill" data-r="etSave">SAVE</button></div></div>`;
+}
+// Typing in an edit box only updates the draft; nothing redraws, so the keyboard stays put.
+export function runInput(el) {
+  const k = el.dataset.he;
+  if (k === 'text') { C.ui.textEdit.text = el.value; return; }
+  const d = C.ui.hostEdit; if (!d) return;
+  if (el.dataset.i != null) d[k][Number(el.dataset.i)] = el.value; else d[k] = el.value;
 }
 
 // ---------- a task's history: quick runs and games, with their photos and videos ----------
@@ -184,7 +246,7 @@ function addAnySheet(r) {
 export function viewOn() { const v = view(); if (v) return v; return C.ui.tab === 'library' && run() ? { kind: 'run' } : null; }
 export function viewTitle(v) {
   const t = v.id != null ? C.findTask(v.id) : null;
-  if (v.kind === 'host') return 'Host setup';
+  if (v.kind === 'host') return C.ui.hostEdit ? 'Edit host setup' : 'Host setup';
   if (v.kind === 'hist') return `#${t?.no ?? ''} · History`;
   if (v.kind === 'run') { const r = run(); const tt = r && C.findTask(r.taskId); return `#${tt?.no ?? ''} · ${r?.phase === 'score' ? 'Results' : 'Running'}`; }
   if (v.kind === 'viewer') { const m = media().find((x) => x.id === v.list[v.i]); return `${m?.type === 'video' ? 'Video' : 'Photo'} ${v.i + 1} of ${v.list.length}`; }
@@ -203,6 +265,7 @@ export function viewSheets() {
   const v = viewOn();
   if (C.ui.sheetV === 'player' && v?.kind === 'viewer') { const m = media().find((x) => x.id === v.list[v.i]); if (m) return playerSheet(m); }
   if (C.ui.sheetV === 'addAny' && run()) return addAnySheet(run());
+  if (C.ui.sheetV === 'editText') return editTextSheet();
   return rosterSheet();
 }
 export function afterRender() {
@@ -349,9 +412,42 @@ export async function handleRun(el) {
     case 'host': go({ kind: 'host', id: C.parseId(el.dataset.id) }); C.closeSheet(); break;
     case 'hist': go({ kind: 'hist', id: C.parseId(el.dataset.id), fromSheet: C.ui.tab === 'library' }); C.closeSheet(); break;
     case 'check': { const t = v.id; const c = ((C.ui.checks ||= {})[t] ||= {}); const i = el.dataset.i; c[i] = !c[i]; C.saveUi(); break; }
-    case 'allNotes': C.ui.allNotes = v.id; break;
+    case 'notes': C.ui.notesOpen = !C.ui.notesOpen; C.saveUi(); break;
+    case 'hostEdit': { const t = C.findTask(v.id); if (!details) break; const h = shownHost(t); C.ui.newScreen = true; C.ui.hostEdit = { brief: h.brief.join('\n\n'), places: h.places, presentation: h.presentation, need: [...h.need], notes: [...h.notes] }; break; }
+    case 'heAdd': C.ui.hostEdit[el.dataset.k].push(''); break;
+    case 'heDel': C.ui.hostEdit[el.dataset.k].splice(Number(el.dataset.i), 1); break;
+    case 'heCancel': C.ui.hostEdit = null; C.ui.newScreen = true; break;
+    case 'heSave': {
+      const t = C.findTask(v.id); const d = C.ui.hostEdit;
+      const brief = paras(d.brief); if (!brief.length) { msg = 'The task needs some text'; break; }
+      saveEdit(t, { brief, places: d.places.trim(), presentation: d.presentation.trim(), need: d.need.map((x) => x.trim()).filter(Boolean), notes: d.notes.map((x) => x.trim()).filter(Boolean) });
+      C.ui.hostEdit = null; C.ui.newScreen = true; (C.ui.checks ||= {})[t.id] = {}; break;
+    }
+    case 'revert': {
+      const i = Number(el.dataset.i); const t = C.findTask(v.id);
+      C.ui.confirm = { title: 'Go back to this version?', text: `Task${t.no ? ` #${t.no}` : ''} and its host setup will read like ${i < 0 ? 'the original' : 'that version'} again. Your edits stay in the history, so you can switch back.`, button: 'REVERT', act: 'revertYes', r: true };
+      C.ui.revertTo = i; break;
+    }
+    case 'revertYes': {
+      const t = C.findTask(v.id); const i = C.ui.revertTo; const list = C.store.editsOf(t.id);
+      const snap = i < 0 ? null : list[i]?.snap || null;
+      const label = i < 0 ? 'Back to the original' : `Back to ${new Date(list[i].at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`;
+      const prev = C.store.currentEdit(t.id) || {};
+      C.store.addEdit(t.id, { at: Date.now(), snap, changed: Object.keys(FIELD_NAME).filter((k) => !same((snap || {})[k], prev[k])), label });
+      C.applyEdit(t, snap); C.refilter(); C.ui.confirm = null; C.ui.revertTo = null; (C.ui.checks ||= {})[t.id] = {}; C.log('edit-revert', `${t.id}:${i}`); break;
+    }
+    case 'editText': { const t = C.findTask(C.parseId(el.dataset.id)); C.ui.textEdit = { id: t.id, text: t.brief.flatMap((b) => b.text).join('\n\n') }; C.ui.sheetV = 'editText'; C.closeSheet(); break; }
+    case 'etCancel': { const id = C.ui.textEdit?.id; C.ui.textEdit = null; C.ui.sheetV = null; if (id != null) C.openTask(id); break; }
+    case 'etSave': {
+      const t = C.findTask(C.ui.textEdit.id); const brief = paras(C.ui.textEdit.text);
+      if (!brief.length) break;
+      if (!details) { try { details = await (await fetch('data/details.json')).json(); } catch { details = {}; } }
+      saveEdit(t, { ...shownHost(t), brief });
+      C.ui.textEdit = null; C.ui.sheetV = null; C.openTask(t.id); break;
+    }
     case 'back': {
       if (v?.kind === 'viewer') { C.ui.crop = null; go(v.back || null); break; }
+      if (v?.kind === 'host' && C.ui.hostEdit) { C.ui.hostEdit = null; break; }
       const id = v?.id; const reopen = v?.kind === 'host' || v?.fromSheet; go(null);
       if (reopen && id != null) C.openTask(id);
       break;

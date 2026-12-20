@@ -95,7 +95,7 @@ try:
         # filters
         pg.locator('.clr').tap(); pg.wait_for_timeout(300)
         pg.locator('[data-act=filters]').tap(); pg.wait_for_selector('.drop')
-        pg.locator('.drop [data-setf=none]').tap(); pg.locator('.drop [data-lenf=u2]').tap(); pg.wait_for_timeout(200); shot(pg, '18_filters')
+        pg.locator('.drop [data-ff=setup][data-k=none]').tap(); pg.locator('.drop [data-ff=len][data-k=u2]').tap(); pg.wait_for_timeout(200); shot(pg, '18_filters')
         print('nothing+under2:', pg.get_attribute('#q', 'placeholder'), '|', pg.inner_text('.dfoot .btn-fill'))
         pg.locator('.dfoot .btn-line').tap(); pg.locator('.dfoot .btn-fill').tap(); pg.wait_for_timeout(200)
         # data

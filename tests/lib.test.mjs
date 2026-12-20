@@ -105,3 +105,15 @@ test('filters can leave things out', () => {
   assert.deepEqual(ids({ x: { setup: ['props'] } }), [1]);
   assert.deepEqual(ids({ show: ['1', '10'], x: { len: ['u2'] } }), [2]);
 });
+
+test('your edits lay over the original and can be undone', async () => {
+  const { applyEdit, paras } = await import('../www/js/lib.js');
+  const t = { brief: [{ note: 'Part 1', text: ['In the lab there is a melon.', 'Your time starts now.'] }], first: 'In the lab there is a melon.', hay: 'lab melon', need: ['melon'] };
+  applyEdit(t, { brief: paras('In the kitchen there is a melon.\n\nGo.'), need: ['melon', 'tarp'] });
+  assert.deepEqual(t.brief, [{ text: ['In the kitchen there is a melon.', 'Go.'] }]);
+  assert.equal(t.first, 'In the kitchen there is a melon. Go.');
+  assert.ok(t.hay.includes('kitchen') && t.hay.includes('lab'));
+  assert.deepEqual(t.need, ['melon', 'tarp']);
+  applyEdit(t, null);
+  assert.equal(t.brief[0].note, 'Part 1'); assert.deepEqual(t.need, ['melon']); assert.equal(t.edit, null);
+});

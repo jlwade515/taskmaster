@@ -106,3 +106,13 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 |---|---|---|
 | Library filters: tap to include, again to leave out, again to clear | Done | Format, Type, Setup, Length, Show and Tags, same as Play. Left-out shows as "NO X" in dark. Kept after reload |
 | Tests | 40 unit pass; leave-out click-through passes, no console errors |
+
+## Round 6 (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Pencil next to star and eye | Done | Edits the task text; used everywhere (Library, search, task, timers, game envelope). EDITED tag on the task |
+| Host setup: task at the top | Done | Shows your edited text when there is one |
+| Host setup pencil | Done | Every box editable: task text, where, how it was presented, Get ready items (add/remove), show notes (add/remove) |
+| Show notes hidden | Done | SHOW N NOTES / HIDE NOTES; open or closed is remembered |
+| Edit history and revert | Done | Every save listed with what changed; REVERT asks first; reverting adds a version, so you can switch back |
+| Tests | 41 unit pass; edits, round 5, leave-out, Library, game and no-jump click-throughs pass, no console errors |

@@ -7,6 +7,22 @@ export const label = (k) => LABEL[k] || k.toUpperCase();
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Your own wording for a task (and its host setup) laid over the original. snap holds only what
+// differs from the original: brief (paragraphs), need (Get ready items), places, presentation, notes.
+export function applyEdit(t, snap) {
+  t._base ||= { brief: t.brief, first: t.first, hay: t.hay, need: t.need };
+  Object.assign(t, t._base);
+  t.edit = snap || null;
+  if (snap?.brief) {
+    t.brief = [{ text: snap.brief }];
+    t.first = snap.brief.join(' ').replace(/\s*\n\s*/g, ' ').replace(/\s*your time starts now\.?\s*$/i, '');
+    t.hay = `${t._base.hay} ${snap.brief.join(' ').toLowerCase()}`;
+  }
+  if (snap?.need) t.need = snap.need;
+  return t;
+}
+export const paras = (text) => text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+
 export function prepare(data) {
   tagKinds = data.tagKinds || {};
   const shows = new Map(data.shows.map((s) => [s.id, s]));

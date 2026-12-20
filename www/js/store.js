@@ -1,7 +1,7 @@
 // Saved data: favorites, hidden, played, games, custom tasks. Kept forever.
 // Saved twice: localStorage (instant) and Capacitor Preferences on iOS (survives WebView cleanup).
 const KEY = 'taskmaster.v1';
-const blank = () => ({ v: 1, savedAt: 0, fav: {}, hidden: {}, played: {}, games: [], custom: [], players: [], current: null, setup: null, runs: [], times: {} });
+const blank = () => ({ v: 1, savedAt: 0, fav: {}, hidden: {}, played: {}, games: [], custom: [], players: [], current: null, setup: null, runs: [], times: {}, edits: {} });
 
 export function createStore({ local = globalThis.localStorage, prefs = globalThis.Capacitor?.Plugins?.Preferences, now = () => Date.now() } = {}) {
   let s = blank();
@@ -35,6 +35,10 @@ export function createStore({ local = globalThis.localStorage, prefs = globalThi
     addGame: (g) => { s.games.push(g); save(); },
     // A quick run of one task, saved next to full games.
     addRun: (r) => { s.runs.push(r); save(); },
+    // Every saved version of your edits to a task, oldest first. The last one is in use.
+    addEdit: (id, e) => { ((s.edits ||= {})[id] ||= []).push(e); save(); },
+    editsOf: (id) => s.edits?.[id] || [],
+    currentEdit: (id) => { const a = s.edits?.[id]; return a?.length ? a[a.length - 1].snap : null; },
     updateRun: (id, patch) => { const r = s.runs.find((x) => x.id === id); if (r) { Object.assign(r, patch); save(); } return r; },
     // Real attempt times (seconds) per task. They replace the estimate once you have played it.
     addTimes: (id, secs) => { const a = secs.filter((x) => x > 0); if (!a.length) return; (s.times[id] ||= []).push(...a.map(Math.round)); save(); },
