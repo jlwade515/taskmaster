@@ -11,7 +11,7 @@ const trace = [];
 const log = (a, d) => { trace.push([new Date().toISOString().slice(11, 19), a, d ?? '']); if (trace.length > 200) trace.shift(); };
 
 // ---------- ui state (survives reload) ----------
-let ui = { tab: 'library', filter: 'all', query: '', theme: 'light' };
+let ui = { tab: 'library', filter: 'all', query: '', theme: 'auto' };
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
 const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
 
@@ -90,7 +90,7 @@ function moreSheet() {
 
 function menuSheet() {
   return `<div class="dim" data-act="close"></div><div class="sheet"><div class="grab"></div>
-    <button class="mrow" data-act="theme">Dark mode<span class="r tog${ui.theme === 'dark' ? ' on' : ''}"></span></button>
+    <div class="mrow">Theme<span class="tri">${['auto', 'light', 'dark'].map((k) => `<span class="${ui.theme === k ? 'on' : ''}" data-theme-set="${k}">${k.toUpperCase()}</span>`).join('')}</span></div>
     <button class="mrow" data-act="debug">Copy debug info</button>
     <div class="credit" style="text-align:left;line-height:1.5">Tasks: TaskMaster.Info by Karl Craven, now on <b>taskmaster.wiki</b>, CC BY-NC-SA 4.0. Snapshot ${esc(db.source?.snapshot || '')}. Free and private; not affiliated with Avalon.</div></div>`;
 }
@@ -99,8 +99,21 @@ function placeholder(name) {
   return `<p class="empty">${name} is being built next.<br>Screens are in the mockups for approval.</p>`;
 }
 
+// Theme: Auto follows the iPhone's light/dark setting.
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+let lastTheme;
+const applyTheme = () => {
+  const t = ui.theme === 'auto' ? (sysDark.matches ? 'dark' : 'light') : ui.theme;
+  document.documentElement.dataset.theme = t;
+  if (t === lastTheme) return;
+  lastTheme = t;
+  // iOS status bar text: light on dark theme, dark on light theme.
+  try { globalThis.Capacitor?.Plugins?.StatusBar?.setStyle({ style: t === 'dark' ? 'DARK' : 'LIGHT' }); } catch {}
+};
+sysDark.addEventListener?.('change', applyTheme);
+
 function render() {
-  document.documentElement.dataset.theme = ui.theme;
+  applyTheme();
   const main = ui.tab === 'library' ? libraryHtml() : placeholder(ui.tab === 'play' ? 'Play' : 'Data');
   const t = sheet?.kind === 'task' ? db.tasks.find((x) => x.id === sheet.id) : null;
   $app.innerHTML = `
@@ -135,6 +148,8 @@ function updateRow(id) {
 }
 
 $app.addEventListener('click', async (e) => {
+  const th = e.target.closest('[data-theme-set]');
+  if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
   const el = e.target.closest('[data-act],[data-tab],[data-filter],[data-open]');
   if (!el) return;
   const id = Number(el.dataset.id);
@@ -155,7 +170,6 @@ $app.addEventListener('click', async (e) => {
     case 'menu': sheet = { kind: 'menu' }; return render();
     case 'close': sheet = null; return render();
     case 'clear': ui.query = ''; saveUi(); refilter(); render(); return document.getElementById('q')?.focus();
-    case 'theme': ui.theme = ui.theme === 'dark' ? 'light' : 'dark'; saveUi(); return render();
     case 'debug': {
       const info = JSON.stringify({ app: 'taskmaster', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
       try { await navigator.clipboard.writeText(info); el.textContent = 'Copied'; } catch { el.textContent = 'Copy failed'; }

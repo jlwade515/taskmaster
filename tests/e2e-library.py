@@ -43,11 +43,11 @@ try:
     pg.locator('[data-filter=all]').tap()
     # long brief / special task sheet; dark mode
     pg.fill('#q','watermelon'); pg.wait_for_timeout(400); pg.locator('.row .q').first.tap(); pg.wait_for_selector('.sheet'); shot(pg,'07_sheet_multi')
-    pg.locator('.dim').tap(position={'x':200,'y':40}); pg.locator('[data-act=menu]').tap(); pg.locator('[data-act=theme]').tap(); pg.locator('[data-act=close]').first.tap(position={'x':200,'y':40}); pg.wait_for_timeout(200); shot(pg,'08_dark')
+    pg.locator('.dim').tap(position={'x':200,'y':40}); pg.locator('[data-act=menu]').tap(); pg.locator('[data-theme-set=dark]').tap(); pg.locator('[data-act=close]').first.tap(position={'x':200,'y':40}); pg.wait_for_timeout(200); shot(pg,'08_dark')
     # horizontal overflow check
     print('h-overflow:',pg.evaluate('document.documentElement.scrollWidth>innerWidth'))
     # iPhone SE size
-    pg.set_viewport_size({'width':375,'height':667}); pg.locator('[data-act=menu]').tap(); pg.locator('[data-act=theme]').tap(); pg.locator('.dim').tap(position={'x':200,'y':40}); pg.wait_for_timeout(200); shot(pg,'09_se')
+    pg.set_viewport_size({'width':375,'height':667}); pg.locator('[data-act=menu]').tap(); pg.locator('[data-theme-set=light]').tap(); pg.locator('.dim').tap(position={'x':200,'y':40}); pg.wait_for_timeout(200); shot(pg,'09_se')
     print('SE h-overflow:',pg.evaluate('document.documentElement.scrollWidth>innerWidth'))
     b.close()
 finally:
