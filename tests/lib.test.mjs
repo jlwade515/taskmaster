@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { prepare, filterTasks, chipsFor, fmtDate, esc } from '../www/js/lib.js';
+import { tagIndex, findTags, prepare, filterTasks, chipsFor, fmtDate, esc } from '../www/js/lib.js';
 import { createStore } from '../www/js/store.js';
 
 const data = JSON.parse(readFileSync(new URL('../www/data/tasks.json', import.meta.url)));
@@ -59,4 +59,21 @@ test('chips and dates read as designed', () => {
   assert.deepEqual(chipsFor(find(/^Bring in the best drinking vessel/)), ['PRIZE', 'CREATIVE']);
   assert.equal(fmtDate('2021-03-25'), '25 Mar 2021');
   assert.equal(esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+});
+
+test('tags: thousands indexed, most used first, searchable, filter any-of', async () => {
+  const idx = tagIndex(tasks);
+  assert.ok(idx.length > 6000);
+  assert.ok(idx[0][1] >= idx[1][1]);
+  const b = findTags(idx, 'ballo');
+  assert.equal(b[0][0], 'balloons');
+  const s = await fresh();
+  const r = filterTasks(tasks, { tags: ['balloons', 'eggs'] }, s);
+  assert.ok(r.length > 100 && r.every((x) => x.tags.includes('balloons') || x.tags.includes('eggs')));
+});
+
+test('with nothing typed, tag suggestions are things, not filler words', () => {
+  const top = findTags(tagIndex(tasks), '', 10).map(([g]) => g);
+  assert.ok(!top.includes('most') && !top.includes('fastest'));
+  assert.ok(top.includes('food') || top.includes('balls'));
 });

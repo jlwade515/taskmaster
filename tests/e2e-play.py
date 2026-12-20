@@ -59,8 +59,8 @@ try:
   print('played chips:',pg.locator('.chip.used').count())
   # custom task
   tap(pg,'[data-act=newTask]'); pg.fill('#ctext','Make the best paper hat.\nYou have 5 minutes.'); tap(pg,'[data-v=ctype][data-k=prize]'); shot(pg,'15_editor'); tap(pg,'[data-v=csave]')
-  tap(pg,'[data-act=filters]'); tap(pg,'.drop [data-scope=mine]'); tap(pg,'.drop [data-act=close] >> nth=-1'); shot(pg,'16_mine'); print('mine count:',pg.inner_text('.count'))
-  tap(pg,'.row .q'); tap(pg,'[data-v=deleteCustom]'); shot(pg,'17_confirm'); tap(pg,'[data-v=deleteCustomYes]'); print('after delete:',pg.inner_text('.count'))
+  tap(pg,'[data-act=filters]'); tap(pg,'.drop [data-scope=mine]'); tap(pg,'.drop [data-act=close] >> nth=-1'); shot(pg,'16_mine'); print('mine count:',pg.get_attribute('#q','placeholder'))
+  tap(pg,'.row .q'); tap(pg,'[data-v=deleteCustom]'); shot(pg,'17_confirm'); tap(pg,'[data-v=deleteCustomYes]'); print('after delete:',pg.get_attribute('#q','placeholder'))
   print('h-overflow:',pg.evaluate('document.documentElement.scrollWidth>innerWidth'))
   b.close()
 finally: srv.kill()

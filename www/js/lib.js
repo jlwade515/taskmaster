@@ -7,6 +7,7 @@ export const label = (k) => LABEL[k] || k.toUpperCase();
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function prepare(data) {
+  tagKinds = data.tagKinds || {};
   const shows = new Map(data.shows.map((s) => [s.id, s]));
   const tasks = data.tasks.filter((t) => !t.parent).map((t) => {
     const first = t.brief.flatMap((b) => b.text).join(' ').replace(/\s*\n\s*/g, ' ') || t.title || '';
@@ -20,7 +21,7 @@ export function prepare(data) {
 
 // scope: 'all' | 'fav' | 'mine' | 'hidden'. Within Format or Type, any picked one matches;
 // Format and Type and Show must all match. 'home' counts as a type.
-export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], query = '' }, store) {
+export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types = [], tags = [], query = '' }, store) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     const hidden = store.isHidden(t.id);
@@ -31,6 +32,7 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
     if (show != null && String(t.show) !== String(show)) return false;
     if (fmt.length && !fmt.includes(t.format)) return false;
     if (types.length && !types.some((k) => (k === 'home' ? t.home : t.flags.includes(k)))) return false;
+    if (tags.length && !tags.some((g) => t.tags.includes(g))) return false;
     return words.every((w) => t.hay.includes(w));
   }).map((t, i) => [t, rank(t, query.toLowerCase().trim(), i)]).sort((a, b) => a[1] - b[1]).map(([t]) => t);
 }
@@ -81,4 +83,24 @@ export function prepareCustom(list) {
     const first = t.brief.flatMap((b) => b.text).join(' ');
     return { ...t, first, where: 'MINE', showName: 'My tasks', aired: null, briefUnknown: false, hay: [first, 'mine', t.format, ...t.flags].join(' ').toLowerCase() };
   });
+}
+
+let tagKinds = {};
+export const tagKind = (g) => tagKinds[g] || 'n';
+// Every tag with how many tasks carry it, most used first.
+export function tagIndex(tasks) {
+  const c = new Map();
+  for (const t of tasks) for (const g of new Set(t.tags)) c.set(g, (c.get(g) || 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+export const tagLabel = (g) => g.replace(/-/g, ' ');
+
+// Tags matching what you type: words that start with it first, then ones containing it.
+export function findTags(index, q, limit = 40) {
+  q = q.trim().toLowerCase().replace(/\s+/g, '-');
+  // With nothing typed, suggest things (props, places, people) first: they narrow a game down best.
+  if (!q) return index.filter(([g]) => tagKind(g) === 'n').slice(0, limit);
+  const starts = []; const has = [];
+  for (const e of index) { const g = e[0].toLowerCase(); if (g.startsWith(q) || g.includes(`-${q}`)) starts.push(e); else if (g.includes(q)) has.push(e); }
+  return [...starts, ...has].slice(0, limit);
 }

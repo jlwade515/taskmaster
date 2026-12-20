@@ -85,3 +85,9 @@ test('player names: blanks filled, repeats kept apart, ids stable across games',
   assert.deepEqual(p.map((x) => x.name), ['Justin', 'Player 2', 'justin']);
   assert.deepEqual(p.map((x) => x.id), ['n:justin', 'n:player 2', 'n:justin#2']);
 });
+
+test('game tags: include any, leave out any', async () => {
+  const s = await fresh();
+  const p = pool(tasks, { ...DEFAULT_SETTINGS, skipPlayed: false, tags: { balloons: 'in', water: 'out' } }, s);
+  assert.ok(p.length > 50 && p.every((t) => t.tags.includes('balloons') && !t.tags.includes('water')));
+});

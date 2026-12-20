@@ -55,3 +55,17 @@
 | Tests | 25 unit pass; Library and full-game click-throughs pass, no console errors, no sideways scroll |
 
 Decided (override if needed): within Format or Type any picked one matches; Format, Type and Show must all match. Home sits in the Type list. Blank names play as "Player N"; records add up by name.
+
+## Round 3 (19 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Filter button centered | Done | Measured 0.5px off center |
+| Filter panel fits the screen | Done | From search bar to tab bar; Clear and Done pinned; Done shows match count |
+| Count line removed | Done | Search bar shows the count, live with filters |
+| Nothing jumps | Done | Every scroll area keeps its place through taps and redraws; tested on iPhone SE size |
+| Tabs keep their state | Done | Library scroll, filters and search kept when switching tabs (and after reload) |
+| Tags | Done | 6,727 source tags (things, actions, describing words). Library: pick any. Play: include or leave out. With nothing typed, things are suggested first |
+| Data | Re-imported | Adds each tag's word kind; tasks unchanged (4,495) |
+| Tests | 28 unit pass; Library, full game and no-jump click-throughs pass, no console errors |
+
+Open: the keyboard closes after tapping a tag (offered to keep it open).

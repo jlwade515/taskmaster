@@ -48,6 +48,8 @@ const seasonLabel = (s) => {
 };
 
 let noBrief = 0;
+// What kind of word each tag is: n = thing, v = action, d = describing word.
+const tagKinds = {};
 const out = [];
 for (const t of tasks) {
   const bs = briefsByTask.get(t.id) || [];
@@ -56,6 +58,7 @@ for (const t of tasks) {
     text: (b.brief_text || '').split('||').map((p) => p.split('|').join('\n').trim()).filter(Boolean),
   })).filter((b) => b.text.length);
   if (!brief.length) noBrief++;
+  for (const [col, kind] of [['noun_tags', 'n'], ['verb_tags', 'v'], ['descriptor_tags', 'd']]) for (const g of pipes(t[col])) tagKinds[g] ||= kind;
   const se = seasonById.get(t.season_id);
   const ep = episodeById.get(t.episode_id);
   const flags = [
@@ -100,6 +103,7 @@ const data = {
   },
   counts: { tasks: out.length, withBrief: out.length - noBrief, home: out.filter((t) => t.home).length },
   shows: showOut,
+  tagKinds,
   tasks: out,
 };
 await mkdir(path.join(root, 'www', 'data'), { recursive: true });

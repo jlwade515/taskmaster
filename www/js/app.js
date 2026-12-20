@@ -1,6 +1,6 @@
 import { createStore } from './store.js';
-import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT } from './lib.js';
-import { initViews, playHtml, playTitle, playersSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput } from './views.js';
+import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel } from './lib.js';
+import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput } from './views.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
@@ -12,17 +12,18 @@ const trace = [];
 const log = (a, d) => { trace.push([new Date().toISOString().slice(11, 19), a, d ?? '']); if (trace.length > 200) trace.shift(); };
 
 // ---------- ui state (survives reload) ----------
-let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], query: '', theme: 'auto' };
+let ui = { tab: 'library', scope: 'all', show: null, fmt: [], types: [], tags: [], query: '', theme: 'auto', scroll: {}, limit: 60 };
 try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UIKEY) || '{}') }; } catch {}
 // Dialogs and sheets never reopen by themselves after a reload.
 for (const k of ['confirm', 'sheetV', 'filter']) delete ui[k];
+ui.tags ||= []; ui.scroll ||= {};
 const saveUi = () => { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch {} };
 
 let db = { tasks: [], shows: [], source: null };
 let custom = [];
 const libTasks = () => [...custom, ...db.tasks];
 let shown = [];
-let limit = PAGE;
+let limit = Math.max(PAGE, ui.limit || PAGE);
 let sheet = null; // { kind:'task', id } | { kind:'more' } | { kind:'menu' }
 let toast = null; // { text, undo }
 
@@ -44,10 +45,12 @@ const activeLabel = () => {
   const bits = [ui.scope !== 'all' ? (ui.scope === 'fav' ? '★' : ui.scope.toUpperCase()) : null, ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.name : null, ...ui.fmt.map(label), ...ui.types.map((k) => TYPE_SHORT[k] || label(k))].filter(Boolean);
   return bits.length ? ` · ${esc(bits.join(', '))}` : '';
 };
-const filtersOn = () => ui.fmt.length || ui.types.length || ui.show != null;
+const filtersOn = () => ui.fmt.length || ui.types.length || ui.tags.length || ui.show != null || ui.scope !== 'all';
+let tagIdx = null;
+const tags = () => (tagIdx ||= tagIndex(libTasks()));
 const ii = (k) => `<button class="ii" data-act="info" data-k="${k}" aria-label="What these mean">i</button>`;
 
-function refilter() { shown = filterTasks(libTasks(), ui, store); limit = PAGE; }
+function refilter() { shown = filterTasks(libTasks(), ui, store); limit = PAGE; ui.scroll['library|.list'] = 0; }
 const findTask = (id) => (typeof id === 'string' ? custom.find((t) => t.id === id) : db.tasks.find((t) => t.id === id));
 
 function rowHtml(t) {
@@ -69,11 +72,10 @@ function libraryHtml() {
   const noun = `${ui.scope === 'hidden' ? 'hidden ' : ''}task${n === 1 ? '' : 's'}`;
   const showCode = ui.show != null ? db.shows.find((x) => String(x.id) === String(ui.show))?.code : null;
   const hiddenN = Object.keys(store.state.hidden).length;
-  const nOn = ui.fmt.length + ui.types.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
-  const ph = ui.scope === 'hidden' ? `${hiddenN} hidden task${hiddenN === 1 ? '' : 's'}` : `${libTasks().length.toLocaleString()} tasks`;
+  const nOn = ui.fmt.length + ui.types.length + ui.tags.length + (ui.show != null ? 1 : 0) + (ui.scope !== 'all' ? 1 : 0);
+  const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn${nOn ? ' on' : ''}" data-act="filters" aria-label="Filters">${ICON.filter}${nOn ? `<span>${nOn}</span>` : ''}</button></div></div>
-    <div class="count cap"><span>${n.toLocaleString()} ${noun}${activeLabel()}</span>${filtersOn() || ui.scope !== 'all' ? '<button class="clearf" data-act="clearFilters">CLEAR</button>' : ''}</div>
     <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Tap ☆ on a task.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
 }
 
@@ -94,14 +96,26 @@ function taskSheet(t) {
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : '<div class="credit">From <b>taskmaster.wiki</b> · TaskMaster.Info · CC BY-NC-SA</div>'}</div>`;
 }
 
+function tagPicker(mode, sel) {
+  // sel: { tag: 'in' | 'out' }. Library tags are include-only.
+  const chips = Object.entries(sel).map(([g, st]) => `<button class="tchip ${st}" data-tagset="${esc(g)}" data-mode="${mode}">${st === 'out' ? 'NO ' : ''}${esc(tagLabel(g))} ✕</button>`).join('');
+  return `<div class="tagp">${chips ? `<div class="tsel">${chips}</div>` : ''}<div class="tq">${ICON.search}<input id="tagq" data-mode="${mode}" placeholder="Find tags: balloons, eggs, water…" autocomplete="off" value="${esc(tagQuery)}"></div><div class="tres" id="tres">${tagResults(mode, sel)}</div></div>`;
+}
+let tagQuery = '';
+function tagResults(mode, sel) {
+  return findTags(tags(), tagQuery, 36).filter(([g]) => !sel[g]).map(([g, c]) => `<button data-tagadd="${esc(g)}" data-mode="${mode}">${esc(tagLabel(g))}<i>${c}</i></button>`).join('') || '<span class="none">No tags match</span>';
+}
+const libSel = () => Object.fromEntries(ui.tags.map((g) => [g, 'in']));
+
 function filtersDrop() {
   const opt = (attr, k, l, on) => `<button class="${on ? 'on' : ''}" data-${attr}="${k}">${esc(l)}</button>`;
-  return `<div class="dim" data-act="close"></div><div class="drop">
+  return `<div class="dim" data-act="close"></div><div class="drop" id="drop"><div class="dscroll">
     <div class="sec cap">Show me</div><div class="opts o4">${SCOPES.map(([k, l]) => opt('scope', k, l, ui.scope === k)).join('')}</div>
     <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => opt('fmt', k, label(k), ui.fmt.includes(k))).join('')}</div>
     <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => opt('type', k, TYPE_SHORT[k] || label(k), ui.types.includes(k))).join('')}</div>
-    <div class="sec cap">Show</div><div class="opts o5">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
-    <div class="two"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE</button></div></div>`;
+    <div class="sec cap">Tags · ${tags().length.toLocaleString()}</div>${tagPicker('lib', libSel())}
+    <div class="sec cap">Show</div><div class="opts o6">${opt('show', '', 'ALL', ui.show == null)}${db.shows.map((x) => opt('show', x.id, x.code, String(ui.show) === String(x.id))).join('')}</div>
+    </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${shown.length.toLocaleString()}</button></div></div>`;
 }
 
 function showsSheet() {
@@ -140,7 +154,14 @@ const applyTheme = () => {
 };
 sysDark.addEventListener?.('change', applyTheme);
 
+// Nothing jumps: every scrolling area keeps its place through redraws and tab switches,
+// and the field you were typing in keeps focus.
+const SCROLLERS = ['.list', '.body', '.dscroll', '.sheet'];
+let renderedTab = null;
 function render() {
+  if (renderedTab) for (const sel of SCROLLERS) { const n = $app.querySelector(sel); if (n) ui.scroll[`${renderedTab}|${sel}`] = n.scrollTop; }
+  const act = document.activeElement;
+  const focus = act && $app.contains(act) && act.id ? { id: act.id, start: act.selectionStart, end: act.selectionEnd } : act?.dataset?.name != null ? { name: act.dataset.name } : null;
   saveUi();
   applyTheme();
   const main = ui.editor ? editorHtml() : ui.tab === 'library' ? libraryHtml() : ui.tab === 'play' ? playHtml() : dataHtml();
@@ -153,10 +174,24 @@ function render() {
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
     ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
-    ${ui.sheetV === 'players' ? playersSheet() : ''}${infoSheet()}${confirmHtml()}
+    ${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
     ${toast ? `<div class="toast"><span>${esc(toast.text)}</span><button data-act="undo">UNDO</button></div>` : ''}`;
+  renderedTab = ui.tab;
+  placeDrop();
+  for (const sel of SCROLLERS) { const n = $app.querySelector(sel); const v = ui.scroll[`${ui.tab}|${sel}`]; if (n && v) n.scrollTop = v; }
+  if (focus) { const f = focus.id ? document.getElementById(focus.id) : document.querySelector(`[data-name="${focus.name}"]`); if (f) { f.focus({ preventScroll: true }); try { if (focus.start != null) f.setSelectionRange(focus.start, focus.end); } catch {} } }
   watchSentinel();
 }
+
+// The filter panel hangs from the search bar down to the tab bar, so nothing is cut off.
+function placeDrop() {
+  const d = document.getElementById('drop'); const bar = $app.querySelector('.sbar'); const tabs = $app.querySelector('.tabs');
+  if (!d || !bar || !tabs) return;
+  const top = bar.getBoundingClientRect().bottom; const bottom = tabs.getBoundingClientRect().top;
+  d.style.top = `${top}px`; d.style.height = `${bottom - top}px`;
+  const dim = d.previousElementSibling; if (dim) dim.style.bottom = `${innerHeight - bottom}px`;
+}
+addEventListener('resize', placeDrop);
 
 // Rows render in pages of 60 as you scroll, so 4,000+ tasks stay fast.
 let io;
@@ -167,7 +202,7 @@ function watchSentinel() {
   io = new IntersectionObserver((es) => {
     if (!es.some((e) => e.isIntersecting)) return;
     const list = document.getElementById('list');
-    const from = limit; limit += PAGE;
+    const from = limit; limit += PAGE; ui.limit = limit;
     s.insertAdjacentHTML('beforebegin', shown.slice(from, limit).map(rowHtml).join(''));
     if (limit >= shown.length) { s.remove(); io.disconnect(); }
   }, { root: document.getElementById('list'), rootMargin: '600px' });
@@ -182,7 +217,7 @@ function updateRow(id) {
 
 $app.addEventListener('click', async (e) => {
   const vEl = e.target.closest('[data-v]');
-  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open]')?.contains(vEl)) {
+  if (vEl && !e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset]')?.contains(vEl)) {
     if (vEl.tagName === 'FORM') return;
     if (toast) toast = null;
     const handled = handle(vEl, e);
@@ -191,16 +226,21 @@ $app.addEventListener('click', async (e) => {
   }
   const th = e.target.closest('[data-theme-set]');
   if (th) { ui.theme = th.dataset.themeSet; saveUi(); log('theme', ui.theme); return render(); }
-  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open]');
+  const el = e.target.closest('[data-act],[data-tab],[data-scope],[data-fmt],[data-type],[data-show],[data-open],[data-tagadd],[data-tagset]');
   if (!el) return;
   const id = /^c/.test(el.dataset.id || '') ? el.dataset.id : Number(el.dataset.id);
   if (toast && el.dataset.act !== 'undo') toast = null;
-  if (el.dataset.tab) { ui.tab = el.dataset.tab; sheet = null; saveUi(); log('tab', ui.tab); return render(); }
+  if (el.dataset.tab) { if (el.dataset.tab === ui.tab) return; ui.tab = el.dataset.tab; sheet = null; saveUi(); log('tab', ui.tab); return render(); }
   const tog = (arr, k) => (arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k]);
   const refresh = (what) => { if (sheet?.kind !== 'filters') sheet = null; saveUi(); refilter(); log('filter', what); render(); document.getElementById('list')?.scrollTo(0, 0); };
   if (el.dataset.scope) { ui.scope = el.dataset.scope; return refresh(`scope:${ui.scope}`); }
   if (el.dataset.fmt) { ui.fmt = tog(ui.fmt, el.dataset.fmt); return refresh(`fmt:${ui.fmt}`); }
   if (el.dataset.type) { ui.types = tog(ui.types, el.dataset.type); return refresh(`type:${ui.types}`); }
+  if (el.dataset.tagadd || el.dataset.tagset) {
+    const g = el.dataset.tagadd || el.dataset.tagset;
+    if (el.dataset.mode === 'lib') { ui.tags = ui.tags.includes(g) ? ui.tags.filter((x) => x !== g) : [...ui.tags, g]; return refresh(`tags:${ui.tags}`); }
+    playTagToggle(g, !!el.dataset.tagadd); return render();
+  }
   if (el.dataset.show !== undefined) { ui.show = el.dataset.show === '' ? null : Number(el.dataset.show); return refresh(`show:${ui.show}`); }
   switch (el.dataset.act) {
     case 'fav': {
@@ -215,13 +255,13 @@ $app.addEventListener('click', async (e) => {
     case 'shows': sheet = { kind: 'shows' }; return render();
     case 'info': sheet = { kind: 'info', k: el.dataset.k, back: sheet?.kind === 'filters' }; return render();
     case 'filters': sheet = sheet?.kind === 'filters' ? null : { kind: 'filters' }; return render();
-    case 'clearFilters': ui.fmt = []; ui.types = []; ui.show = null; ui.scope = 'all'; saveUi(); refilter(); return render();
+    case 'clearFilters': ui.fmt = []; ui.types = []; ui.tags = []; ui.show = null; ui.scope = 'all'; tagQuery = ''; saveUi(); refilter(); return render();
     case 'newTask': ui.editor = { text: '', types: [], home: true }; return render();
     case 'cancelEditor': ui.editor = null; return render();
     case 'toSetup': ui.playView = 'setup'; return render();
     case 'toSetupPick': ui.playView = null; ui.preview = null; return render();
     case 'menu': sheet = { kind: 'menu' }; return render();
-    case 'close': sheet = sheet?.kind === 'info' && sheet.back ? { kind: 'filters' } : null; return render();
+    case 'close': sheet = sheet?.kind === 'info' && sheet.back ? { kind: 'filters' } : null; tagQuery = ''; return render();
     case 'clear': ui.query = ''; saveUi(); refilter(); render(); return document.getElementById('q')?.focus();
     case 'debug': {
       const info = JSON.stringify({ app: 'taskmaster', ui, counts: { tasks: db.tasks.length, fav: Object.keys(store.state.fav).length, hidden: Object.keys(store.state.hidden).length }, snapshot: db.source?.snapshot, ua: navigator.userAgent, trace }, null, 1);
@@ -246,6 +286,7 @@ let qTimer;
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'ctext' && ui.editor) { ui.editor.text = e.target.value; saveUi(); return; }
   if (e.target.dataset.name != null) { handleNameInput(e.target); return; }
+  if (e.target.id === 'tagq') { tagQuery = e.target.value; const r = document.getElementById('tres'); if (r) r.innerHTML = tagResults(e.target.dataset.mode, e.target.dataset.mode === 'lib' ? libSel() : playSel()); return; }
   if (e.target.id !== 'q') return;
   ui.query = e.target.value;
   clearTimeout(qTimer);
@@ -254,7 +295,6 @@ $app.addEventListener('input', (e) => {
     // Update only the list and count so the search box keeps focus.
     const list = document.getElementById('list');
     const tmp = document.createElement('div'); tmp.innerHTML = libraryHtml();
-    document.querySelector('.count').replaceWith(tmp.querySelector('.count'));
     list.replaceWith(tmp.querySelector('#list'));
     const s = document.querySelector('.search');
     if (ui.query && !s.querySelector('.clr')) s.insertAdjacentHTML('beforeend', '<button class="clr" data-act="clear" aria-label="Clear">×</button>');
@@ -265,8 +305,15 @@ $app.addEventListener('input', (e) => {
 
 window.__taskmaster = { store, ui: () => ui, trace };
 
-function afterCustomChange() { custom = prepareCustom(store.state.custom); refilter(); }
-initViews({ store, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; } });
+const playSel = () => (store.state.setup?.settings?.tags) || {};
+function playTagToggle(g, add) {
+  const st = store.state.setup; if (!st) return;
+  const t = st.settings.tags ||= {};
+  if (add) t[g] = 'in'; else if (t[g] === 'in') t[g] = 'out'; else delete t[g];
+  store.put('setup', st); log('play-tag', `${g}:${t[g] || 'off'}`);
+}
+function afterCustomChange() { custom = prepareCustom(store.state.custom); tagIdx = null; refilter(); }
+initViews({ store, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
 
 await store.load();
 custom = prepareCustom(store.state.custom);

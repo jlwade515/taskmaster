@@ -2,7 +2,7 @@
 export const COLORS = ['#2F6FDE', '#C2387A', '#2E8B57', '#D9822B', '#7A4FC4', '#1F8A9A', '#8A6A1C', '#5A5A5A'];
 export const TYPE_KEYS = ['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework', 'social', 'solo', 'split', 'special'];
 
-export const DEFAULT_SETTINGS = { count: 5, types: {}, home: false, skipPlayed: true, rotate: false, secret: false, custom: false };
+export const DEFAULT_SETTINGS = { count: 5, types: {}, tags: {}, home: false, skipPlayed: true, rotate: false, secret: false, custom: false };
 
 // types: { prize: 'in', live: 'out', ... }. An older plain list means all included.
 export function typeRule(types) {
@@ -16,12 +16,15 @@ const matchesType = (t, k) => t.format === k || t.flags.includes(k);
 export function pool(tasks, settings, store, customTasks = []) {
   const all = settings.custom ? [...tasks, ...customTasks] : tasks;
   const { inc, exc } = typeRule(settings.types);
+  const tg = typeRule(settings.tags);
   return all.filter((t) => t.brief.length && !t.briefUnknown && !t.flags.includes('tiebreak')
     && !store.isHidden(t.id)
     && (!settings.home || t.home)
     && (!settings.skipPlayed || !store.timesPlayed(t.id))
     && (!inc.length || inc.some((k) => matchesType(t, k)))
-    && !exc.some((k) => matchesType(t, k)));
+    && !exc.some((k) => matchesType(t, k))
+    && (!tg.inc.length || tg.inc.some((g) => t.tags.includes(g)))
+    && !tg.exc.some((g) => t.tags.includes(g)));
 }
 
 export function shuffle(arr, rand = Math.random) {

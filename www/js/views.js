@@ -47,6 +47,7 @@ function setupHtml() {
       <div class="names">${st.names.map((p, i) => `<div class="nbox"><button class="swatch" style="background:${p.color}" data-v="pickColor" data-i="${i}" aria-label="Color"></button><input data-name="${i}" value="${esc(p.name)}" placeholder="Player ${i + 1}" maxlength="14" autocomplete="off" enterkeyhint="next"></div>`).join('')}</div></div>
     <div class="blk"><div class="sec cap">Tasks<span class="mini"><button data-v="count" data-d="-1" aria-label="Fewer tasks">−</button><b>${s.count}</b><button data-v="count" data-d="1" aria-label="More tasks">+</button></span></div></div>
     <div class="blk"><div class="sec cap">Types · tap to include, again to leave out</div><div class="types">${['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework'].map((k) => `<button class="${tstate(k) === 'in' ? 'on' : tstate(k) === 'out' ? 'out' : ''}" data-v="type" data-k="${k}">${tstate(k) === 'out' ? 'NO ' : ''}${label(k)}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Tags · tap to include, again to leave out</div><div class="ptags">${Object.entries(s.tags || {}).map(([g, v]) => `<button class="tchip ${v}" data-tagset="${esc(g)}" data-mode="play">${v === 'out' ? 'NO ' : ''}${esc(g.replace(/-/g, ' '))}</button>`).join('')}<button class="tchip add" data-v="tagsOpen">+ TAGS</button></div></div>
     <div class="blk"><div class="sec cap">Options<button class="ii" data-v="info" aria-label="What these mean">i</button></div><div class="sws">${sw('home', 'Home-friendly', s.home)}${sw('skipPlayed', 'Skip played', s.skipPlayed)}${sw('rotate', 'Rotate Taskmaster', s.rotate)}${sw('secret', 'Secret reading', s.secret)}${sw('custom', 'My custom tasks', s.custom)}</div></div>
   </div>
   <div class="act"><div class="msg">${esc(msg || (n < s.count ? `Only ${n} task${n === 1 ? '' : 's'} match these options` : ''))}</div><button class="btn${n < 1 ? ' dis' : ''}" data-v="pick">PICK ${Math.min(s.count, n)} TASK${Math.min(s.count, n) === 1 ? '' : 'S'}</button></div>`;
@@ -203,6 +204,10 @@ export function playersSheet() {
     <div class="colors">${COLORS.map((c) => `<button style="background:${c}" class="${st.names[i].color === c ? 'on' : ''}${used.includes(c) ? ' used' : ''}" data-v="setColor" data-c="${c}" aria-label="Color"></button>`).join('')}</div></div>`;
 }
 
+export function tagsSheet() {
+  return C.ui.sheetV === 'tags' ? `<div class="dim" data-v="closeSheet"></div><div class="sheet tall"><div class="grab"></div><div class="sec cap">Tags for this game</div>${C.tagPicker(setup().settings.tags ||= {})}<div class="two" style="margin-top:12px"><button class="btn-fill" data-v="closeSheet">DONE · ${candidates().length.toLocaleString()} TASKS</button></div></div>` : '';
+}
+
 export function infoSheet() {
   return showInfo ? `<div class="dim" data-v="closeInfo"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Options</div><div class="itab">${Object.entries(INFO).map(([k, v]) => `<div><b>${esc(INFO_LABEL[k])}</b><span>${esc(v)}</span></div>`).join('')}</div></div>` : '';
 }
@@ -266,6 +271,7 @@ export function handle(el, e) {
     case 'pickColor': C.ui.colorFor = Number(el.dataset.i); C.ui.sheetV = 'players'; break;
     case 'setColor': { const st = setup(); const i = C.ui.colorFor; const c = el.dataset.c; const other = st.names.findIndex((p, k) => k !== i && p.color === c); if (other >= 0) st.names[other].color = st.names[i].color; st.names[i].color = c; C.store.put('setup', st); C.ui.sheetV = null; break; }
     case 'closeSheet': C.ui.sheetV = null; break;
+    case 'tagsOpen': C.ui.sheetV = 'tags'; break;
     case 'count': { const s = setup(); s.settings.count = Math.min(20, Math.max(1, s.settings.count + Number(el.dataset.d))); C.store.put('setup', s); break; }
     case 'type': { const s = setup(); const k = el.dataset.k; const cur = s.settings.types[k]; if (!cur) s.settings.types[k] = 'in'; else if (cur === 'in') s.settings.types[k] = 'out'; else delete s.settings.types[k]; C.store.put('setup', s); break; }
     case 'info': showInfo = 'options'; break;
