@@ -1,0 +1,23 @@
+name: Probe TaskMaster.Info dump
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/probe-tmidb.yml']
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and describe (nothing is committed)
+        run: |
+          curl -sSL -A "TaskmasterFamilyApp/1.0 (private)" -o tmidb.zip -w "HTTP %{http_code}, %{size_download} bytes\n" https://taskmaster.info/files/tmidb.sql.zip
+          file tmidb.zip
+          unzip -o -q tmidb.zip -d db && ls -la db
+          F=$(ls db/*.sql | head -1)
+          echo "--- tables"; grep -n "CREATE TABLE" db/*.sql
+          echo "--- columns of task-like tables"; awk '/CREATE TABLE/{p=($0 ~ /task|episode|series|attempt|tag|type|categor/)} p' db/*.sql | head -150
+          echo "--- inserts per table"; grep -o "INSERT INTO \`[a-z_]*\`" db/*.sql | sort | uniq -c
+          echo "--- sample task insert"; grep -m1 -o "INSERT INTO \`tasks\`.\{0,1500\}" db/*.sql || true
+          echo "--- newest dates"; grep -o "20[0-9][0-9]-[01][0-9]-[0-3][0-9]" db/*.sql | sort | tail -3
