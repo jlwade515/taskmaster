@@ -138,5 +138,17 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 | WATCH button (option A) | Done | 4th button on the task; opens the task's own clip (667) or the full episode from where the task starts |
 | Start times from episode chapters | Done | Read in the cloud browser for all 301 episodes: 978 task start times; UK and Junior nearly complete (UK: 648 with a start, 301 clips, 97 without) |
 | Your own start time | Done | Host setup pencil → "Video starts at", kept in edit history |
-| Transcript pass | Not started | NZ, AU and Nordic uploads have no chapters; 168 episodes / 696 tasks to read from YouTube transcripts |
+| Transcript pass | Done | NZ, AU and leftover UK episodes read from YouTube's own transcripts in the cloud browser. Total now 1,505 task start times |
 | Data fix | Done | Episode 220's listed video was a different episode; its link is dropped |
+
+## Round 9b (21 Dec)
+| Show | Opens at the task | Own clip | Episode start only |
+|---|---|---|---|
+| UK | 740 | 301 | 5 |
+| UK Junior | 41 | 2 | 0 |
+| New Zealand | 260 | 0 | 7 |
+| Australia | 141 | 21 | 0 |
+| Sweden, Denmark, Norway | 0 | 314 | 144 (not attempted: transcripts are not in English) |
+| Canada | 0 | 29 | 0 |
+
+Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
