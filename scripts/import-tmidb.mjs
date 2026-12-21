@@ -58,6 +58,23 @@ let EST = {};
 try { EST = JSON.parse(await readFile(path.join(root, 'data', 'estimates.json'), 'utf8')); } catch {}
 // What kind of word each tag is: n = thing, v = action, d = describing word.
 const tagKinds = {};
+// YouTube: a task's own clip first, else its full episode, starting where the task begins if known.
+const embeds = await table('media_embeds');
+const clipOf = new Map(); const epVideo = new Map();
+for (const r of embeds) {
+  if (r.source !== 'YouTube' || r.type !== 'video') continue;
+  if (r.page_type === 'task' && r.category === 'task' && !clipOf.has(r.page_id)) clipOf.set(r.page_id, r.slug);
+  if (r.page_type === 'episode' && r.category === 'full episode' && !epVideo.has(r.page_id)) epVideo.set(r.page_id, r.slug);
+}
+let STARTS = {};
+try { STARTS = JSON.parse(await readFile(path.join(root, 'data', 'videos', 'starts.json'), 'utf8')); } catch {}
+const videoFor = (t) => {
+  if (clipOf.has(t.id)) return { v: clipOf.get(t.id), kind: 'clip', at: null };
+  const ev = epVideo.get(t.episode_id);
+  if (!ev) return null;
+  const s = STARTS[t.id];
+  return { v: ev, kind: 'episode', at: s && s[0] === ev ? s[1] : null };
+};
 const out = [];
 for (const t of tasks) {
   const bs = briefsByTask.get(t.id) || [];
@@ -107,6 +124,7 @@ for (const t of tasks) {
     winnerTakesAll: !!t.winner_takes_all,
     est: EST[t.id] ? { setup: EST[t.id].s, length: EST[t.id].l } : null,
     need: (EST[t.id]?.n || []).map(hostify),
+    video: videoFor(t),
   });
 }
 

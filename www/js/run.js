@@ -12,6 +12,15 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const media = () => S().media || [];
 const putMedia = (list) => C.store.put('media', list);
 export const ICON_PEN = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L15.5 4.5l4 4L9 19z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="1.6"/></svg>';
+export const ICON_PLAY = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>';
+// YouTube link: the task's own clip, or its full episode from where the task starts (yours if you set one).
+export function watchUrl(t) {
+  const v = t.video; if (!v) return '';
+  const at = t.edit?.start !== undefined ? t.edit.start : v.at;
+  return `https://www.youtube.com/watch?v=${v.v}${v.kind === 'episode' && at ? `&t=${at}s` : ''}`;
+}
+const toSecs = (s) => { const m = String(s || '').trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$|^(\d+)$/); if (!m) return null; return m[4] != null ? Number(m[4]) : (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])); };
+const h0start = (t) => shownHost(t).start;
 const CAM = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-2.5h6L17 7h4v12H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 export const ICON_CAM = CAM;
 let msg = '';
@@ -116,9 +125,9 @@ function scoreHtml(r, t) {
 // What the host setup says before any edit: the show's records and the estimated checklist.
 function originalOf(t) {
   const d = details?.[t.id] || {};
-  return { brief: (t._base?.brief || t.brief).flatMap((b) => b.text), places: (d.places || []).join(', '), presentation: d.presentation || '', need: t._base?.need || t.need || [], notes: d.notes || [] };
+  return { brief: (t._base?.brief || t.brief).flatMap((b) => b.text), places: (d.places || []).join(', '), presentation: d.presentation || '', need: t._base?.need || t.need || [], notes: d.notes || [], start: t.video?.at ?? null };
 }
-const FIELD_NAME = { brief: 'Task text', places: 'Where on the show', presentation: 'How it was presented', need: 'Get ready', notes: 'Show notes' };
+const FIELD_NAME = { brief: 'Task text', start: 'Video start', places: 'Where on the show', presentation: 'How it was presented', need: 'Get ready', notes: 'Show notes' };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Save a new version: keep only what differs from the original.
 function saveEdit(t, next, label) {
@@ -147,12 +156,20 @@ function hostHtml(t) {
   const wait = '<p class="ptext muted">Loading…</p>';
   return `<div class="body">
     <div class="blk"><div class="sec cap">Task${t.no ? ` #${t.no}` : ''}${t.edit ? ' · edited' : ''}</div><div class="tref">${h.brief.map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>
+    ${videoHtml(t, h)}
     <div class="blk"><div class="sec cap">Where on the show</div>${details ? p(h.places) : wait}</div>
     <div class="blk"><div class="sec cap">How the brief was presented</div>${details ? p(h.presentation) : wait}</div>
     <div class="blk"><div class="sec cap">Get ready${need.length && !t.edit?.need ? '<i class="est">EST</i>' : ''}</div>${need.length ? `<div class="cks">${need.map((x, i) => `<button class="ck${checks[i] ? ' on' : ''}" data-r="check" data-i="${i}"><span class="box">${checks[i] ? '✓' : ''}</span>${esc(x)}</button>`).join('')}</div>` : '<p class="ptext muted">Nothing to get ready</p>'}</div>
     ${notes.length ? `<div class="blk"><div class="sec cap">Show notes · may spoil it</div>${open ? `${notes.map((n) => `<p class="ptext">${esc(n)}</p>`).join('')}<button class="more" data-r="notes">HIDE NOTES</button>` : `<button class="pill wide" data-r="notes">SHOW ${notes.length} NOTE${notes.length > 1 ? 'S' : ''}</button>`}</div>` : ''}
     ${historyHtml(t)}
   </div><div class="act"><div class="msg"></div><button class="btn" data-r="back">${need.length ? (left ? `DONE · ${left} TO CHECK` : 'DONE · ALL READY') : 'DONE'}</button></div>`;
+}
+
+function videoHtml(t, h) {
+  const v = t.video; if (!v) return '';
+  const what = v.kind === 'clip' ? 'Task clip' : `Full episode · ${t.where || ''}`;
+  const when = v.kind === 'clip' ? 'Starts at the task' : h.start ? `Starts at ${fmt(h.start)} · ${t.edit?.start !== undefined ? 'your time' : 'from the episode chapters'}` : 'Starts at the beginning · tap the pencil to set where the task starts';
+  return `<div class="blk"><div class="sec cap">Video</div><div class="vrow"><div><div class="v1">${esc(what)}</div><div class="muted">${esc(when)}</div></div><a class="pill sm" href="${esc(watchUrl(t))}" target="_blank" rel="noopener">${ICON_PLAY} WATCH</a></div></div>`;
 }
 
 function historyHtml(t) {
@@ -170,6 +187,7 @@ function hostEditHtml(t) {
   const items = (k, ph, add) => `<div class="eits">${d[k].map((x, i) => `<div class="eit">${k === 'notes' ? `<textarea class="field ed" data-he="${k}" data-i="${i}" style="height:96px">${esc(x)}</textarea>` : `<input class="field ed" data-he="${k}" data-i="${i}" value="${esc(x)}" placeholder="${ph}" autocomplete="off">`}<button class="x" data-r="heDel" data-k="${k}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}<button class="more" data-r="heAdd" data-k="${k}">${add}</button></div>`;
   return `<div class="body">
     <div class="blk"><div class="sec cap">Task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>${ta('brief', 170)}</div>
+    ${t.video?.kind === 'episode' ? `<div class="blk"><div class="sec cap">Video starts at · m:ss</div><input class="field ed" style="margin:0 16px;width:120px;height:44px;flex:none;min-height:0" data-he="start" value="${esc(d.start)}" placeholder="0:00" inputmode="numeric" autocomplete="off"><p class="muted" style="margin:6px 16px 0">Scrub on YouTube, then type the time the task begins.</p></div>` : ''}
     <div class="blk"><div class="sec cap">Where on the show</div>${ta('places', 56)}</div>
     <div class="blk"><div class="sec cap">How the brief was presented</div>${ta('presentation', 90)}</div>
     <div class="blk"><div class="sec cap">Get ready</div>${items('need', 'Item', '+ ADD ITEM')}</div>
@@ -413,14 +431,16 @@ export async function handleRun(el) {
     case 'hist': go({ kind: 'hist', id: C.parseId(el.dataset.id), fromSheet: C.ui.tab === 'library' }); C.closeSheet(); break;
     case 'check': { const t = v.id; const c = ((C.ui.checks ||= {})[t] ||= {}); const i = el.dataset.i; c[i] = !c[i]; C.saveUi(); break; }
     case 'notes': C.ui.notesOpen = !C.ui.notesOpen; C.saveUi(); break;
-    case 'hostEdit': { const t = C.findTask(v.id); if (!details) break; const h = shownHost(t); C.ui.newScreen = true; C.ui.hostEdit = { brief: h.brief.join('\n\n'), places: h.places, presentation: h.presentation, need: [...h.need], notes: [...h.notes] }; break; }
+    case 'hostEdit': { const t = C.findTask(v.id); if (!details) break; const h = shownHost(t); C.ui.newScreen = true; C.ui.hostEdit = { start: h.start ? fmt(h.start) : '', brief: h.brief.join('\n\n'), places: h.places, presentation: h.presentation, need: [...h.need], notes: [...h.notes] }; break; }
     case 'heAdd': C.ui.hostEdit[el.dataset.k].push(''); break;
     case 'heDel': C.ui.hostEdit[el.dataset.k].splice(Number(el.dataset.i), 1); break;
     case 'heCancel': C.ui.hostEdit = null; C.ui.newScreen = true; break;
     case 'heSave': {
       const t = C.findTask(v.id); const d = C.ui.hostEdit;
       const brief = paras(d.brief); if (!brief.length) { msg = 'The task needs some text'; break; }
-      saveEdit(t, { brief, places: d.places.trim(), presentation: d.presentation.trim(), need: d.need.map((x) => x.trim()).filter(Boolean), notes: d.notes.map((x) => x.trim()).filter(Boolean) });
+      let start = h0start(t);
+      if (t.video?.kind === 'episode') { if (d.start.trim() === '') start = null; else { start = toSecs(d.start); if (start == null) { msg = 'Start time looks like 6:09'; break; } } }
+      saveEdit(t, { brief, start, places: d.places.trim(), presentation: d.presentation.trim(), need: d.need.map((x) => x.trim()).filter(Boolean), notes: d.notes.map((x) => x.trim()).filter(Boolean) });
       C.ui.hostEdit = null; C.ui.newScreen = true; (C.ui.checks ||= {})[t.id] = {}; break;
     }
     case 'revert': {

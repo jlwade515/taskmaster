@@ -1,7 +1,7 @@
 import { createStore } from './store.js';
 import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel, applyEdit } from './lib.js';
 import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
-import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, ICON_CAM, ICON_PEN } from './run.js';
+import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, watchUrl, ICON_CAM, ICON_PEN, ICON_PLAY } from './run.js';
 import { lengthOf, setupOf, shownBrief, LEN_LABEL, SETUP_LABEL } from './timer.js';
 
 const store = createStore();
@@ -109,7 +109,7 @@ function taskSheet(t) {
       <div class="sicons"><button class="sic" data-r="editText" data-id="${t.id}" aria-label="Edit task text">${ICON_PEN}</button>${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
     ${brief}
     <div class="facts"><div><div class="cap">Length</div><div class="v">${esc(len.text)}${estTag(len)}</div></div><div><div class="cap">Setup</div><div class="v">${esc(su.text)}${estTag(su)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
-    <div class="row2"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button></div>
+    <div class="row2${t.video ? ' r4' : ''}"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button>${t.video ? `<a class="pill" href="${esc(watchUrl(t))}" target="_blank" rel="noopener" data-watch="${t.id}">${ICON_PLAY} WATCH</a>` : ''}</div>
     ${open ? `<div class="stags">${t.tags.length ? t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('') : '<span class="muted">No tags</span>'}</div>` : ''}
     ${t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : ''}</div>`;

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/import-tmidb.mjs', 'scripts/sqldump.mjs', 'data/estimates.json', '.github/workflows/import-tasks.yml']
+    paths: ['scripts/import-tmidb.mjs', 'scripts/sqldump.mjs', 'data/estimates.json', 'data/videos/starts.json', '.github/workflows/import-tasks.yml']
 
 permissions:
   contents: write

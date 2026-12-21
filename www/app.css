@@ -342,3 +342,9 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--i
 .pill.wide{margin:0 16px;flex:none;width:calc(100% - 32px)}
 .hist .top .mini2{font-size:11px}
 .hist .top .muted{font:500 11px Archivo;letter-spacing:.12em}
+.row2.r4 .pill{font-size:10px;letter-spacing:.06em;gap:4px}
+a.pill{text-decoration:none}
+.vrow{margin:0 16px;background:var(--bg2);padding:10px 12px;display:flex;align-items:center;gap:10px}
+.vrow>div{flex:1}
+.v1{font-size:15px}
+.pill.sm{flex:none;width:96px}
