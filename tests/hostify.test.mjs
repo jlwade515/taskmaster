@@ -11,3 +11,12 @@ test('Alex becomes the Host', () => {
   assert.equal(hostify('Taskmaster’s Favourite, Alex Pale Ale'), 'Taskmaster’s Favourite, Host Pale Ale');
   assert.equal(hostify('Alexandra Palace'), 'Alexandra Palace');
 });
+
+test("the Taskmaster becomes the Host; the show's name stays", () => {
+  assert.equal(hostify('Buy a gift for the Taskmaster.'), 'Buy a gift for the Host.');
+  assert.equal(hostify('The Taskmaster will guess.'), 'The Host will guess.');
+  assert.equal(hostify("on the Taskmaster's signal"), "on the Host's signal");
+  assert.equal(hostify('around the Taskmaster retreat'), "around the Host's retreat");
+  assert.equal(hostify('lyrics for the Taskmaster theme tune'), 'lyrics for the Taskmaster theme tune');
+  assert.equal(hostify('Do not mention television or Taskmaster.'), 'Do not mention television or Taskmaster.');
+});

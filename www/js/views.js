@@ -1,7 +1,7 @@
 // Play, Data and custom-task screens. app.js owns the shell and the Library.
 import { esc, label, chipsFor } from './lib.js';
 import { ICON_CAM } from './run.js';
-import { COLORS, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
+import { COLORS, PALETTE, MAX_PLAYERS, nextColor, resolveTeams, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
 
 let C; // context from app.js: { store, db, ui, saveUi, log, render, customTasks, findTask }
 export const initViews = (ctx) => { C = ctx; };
@@ -15,22 +15,21 @@ const sw = (key, text, on) => `<button class="sw" data-v="toggle" data-k="${key}
 const INFO = {
   home: 'Only tasks the source marks as possible at home.',
   skipPlayed: 'Leave out tasks you have already played in an earlier game.',
-  rotate: 'Each task has a Taskmaster who judges and does not score. It passes to the next player every task.',
+  rotate: 'Each task has a host who judges and does not score. It passes to the next player every task.',
   secret: 'Pass the phone: each player reads the task alone before anyone starts.',
   custom: 'Include tasks you wrote yourself.',
 };
-const INFO_LABEL = { home: 'Home-friendly', skipPlayed: 'Skip played', rotate: 'Rotate Taskmaster', secret: 'Secret reading', custom: 'My custom tasks' };
+const INFO_LABEL = { home: 'Home-friendly', skipPlayed: 'Skip played', rotate: 'Rotate host', secret: 'Secret reading', custom: 'My custom tasks' };
 let msg = '';
 let showInfo = null;
 let timer = { len: 120, left: 120, run: false, id: null };
 
 // ---------- setup ----------
-// Setup: a box per player to type a name, each with a random color you can change.
+// Setup: a box per player to type a name, each with a plain color you can change.
 function setup() {
   let st = S().setup;
   if (!st || !Array.isArray(st.names)) {
-    const cols = shuffle(COLORS);
-    st = C.store.put('setup', { names: [0, 1, 2, 3].map((i) => ({ name: '', color: cols[i] })), settings: { ...DEFAULT_SETTINGS, ...(st?.settings || {}) } });
+    st = C.store.put('setup', { names: [0, 1, 2, 3].map((i) => ({ name: '', color: COLORS[i] })), settings: { ...DEFAULT_SETTINGS, ...(st?.settings || {}) } });
   }
   if (Array.isArray(st.settings.types)) st.settings.types = Object.fromEntries(st.settings.types.map((k) => [k, 'in']));
   return st;
@@ -54,10 +53,10 @@ function setupHtml() {
     ${rosterHtml()}
     <div class="blk"><div class="sec cap">Tasks<span class="mini"><button data-v="count" data-d="-1" aria-label="Fewer tasks">−</button><b>${s.count}</b><button data-v="count" data-d="1" aria-label="More tasks">+</button></span></div></div>
     <div class="blk"><div class="sec cap">Types · tap to include, again to leave out</div><div class="types">${['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework'].map((k) => `<button class="${tstate(k) === 'in' ? 'on' : tstate(k) === 'out' ? 'out' : ''}" data-v="type" data-k="${k}">${tstate(k) === 'out' ? 'NO ' : ''}${label(k)}</button>`).join('')}</div></div>
-    <div class="blk"><div class="sec cap">Setup · estimated</div><div class="types">${Object.entries({ none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' }).map(([k, l]) => `<button class="${(s.setup || []).includes(k) ? 'on' : ''}" data-v="psetup" data-k="${k}">${l}</button>`).join('')}</div></div>
-    <div class="blk"><div class="sec cap">Length of one go · estimated</div><div class="types">${Object.entries({ u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' }).map(([k, l]) => `<button class="${(s.len || []).includes(k) ? 'on' : ''}" data-v="plen" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Setup</div><div class="types">${Object.entries({ none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' }).map(([k, l]) => `<button class="${(s.setup || []).includes(k) ? 'on' : ''}" data-v="psetup" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Length of one go</div><div class="types">${Object.entries({ u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' }).map(([k, l]) => `<button class="${(s.len || []).includes(k) ? 'on' : ''}" data-v="plen" data-k="${k}">${l}</button>`).join('')}</div></div>
     <div class="blk"><div class="sec cap">Tags · tap to include, again to leave out</div><div class="ptags">${Object.entries(s.tags || {}).map(([g, v]) => `<button class="tchip ${v}" data-tagset="${esc(g)}" data-mode="play">${v === 'out' ? 'NO ' : ''}${esc(g.replace(/-/g, ' '))}</button>`).join('')}<button class="tchip add" data-v="tagsOpen">+ TAGS</button></div></div>
-    <div class="blk"><div class="sec cap">Options<button class="ii" data-v="info" aria-label="What these mean">i</button></div><div class="sws">${sw('home', 'Home-friendly', s.home)}${sw('skipPlayed', 'Skip played', s.skipPlayed)}${sw('rotate', 'Rotate Taskmaster', s.rotate)}${sw('secret', 'Secret reading', s.secret)}${sw('custom', 'My custom tasks', s.custom)}</div></div>
+    <div class="blk"><div class="sec cap">Options<button class="ii" data-v="info" aria-label="What these mean">i</button></div><div class="sws">${sw('home', 'Home-friendly', s.home)}${sw('skipPlayed', 'Skip played', s.skipPlayed)}${sw('rotate', 'Rotate host', s.rotate)}${sw('secret', 'Secret reading', s.secret)}${sw('custom', 'My custom tasks', s.custom)}</div></div>
   </div>
   <div class="act"><div class="msg">${esc(msg || (n < s.count ? `Only ${n} task${n === 1 ? '' : 's'} match these options` : ''))}</div><button class="btn${n < 1 ? ' dis' : ''}" data-v="pick">PICK ${Math.min(s.count, n)} TASK${Math.min(s.count, n) === 1 ? '' : 'S'}</button></div>`;
 }
@@ -78,7 +77,7 @@ const result = (g = game()) => (g.results[g.cur] ||= {});
 function othersHtml(g) {
   const t = totals(g);
   const judge = g.phase.startsWith('tb') ? null : judgeFor(g, g.cur);
-  return `<div class="others">${g.players.map((p) => `<div style="border-color:${p.color}"><div class="nm" style="color:${p.color}">${esc(p.name)}${p.id === judge ? '<span class="crown">TM</span>' : ''}</div><div class="sc">${t[p.id]}</div></div>`).join('')}</div>`;
+  return `<div class="others">${g.players.map((p) => `<div style="border-color:${p.color}"><div class="nm" style="color:${p.color}">${esc(p.name)}${p.id === judge ? '<span class="crown">HOST</span>' : ''}</div><div class="sc">${t[p.id]}</div></div>`).join('')}</div>`;
 }
 
 function briefHtml(t) {
@@ -209,8 +208,8 @@ export function playersSheet() {
   const st = setup(); const i = C.ui.colorFor;
   if (i == null || !st.names[i]) return '';
   const used = st.names.filter((_, k) => k !== i).map((p) => p.color);
-  return `<div class="dim" data-v="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Color for ${esc(st.names[i].name || `Player ${i + 1}`)}</div>
-    <div class="colors">${COLORS.map((c) => `<button style="background:${c}" class="${st.names[i].color === c ? 'on' : ''}${used.includes(c) ? ' used' : ''}" data-v="setColor" data-c="${c}" aria-label="Color"></button>`).join('')}</div></div>`;
+  return `<div class="dim" data-v="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Color for ${esc(st.names[i].name || `Player ${i + 1}`)} · faded = taken, tap to swap</div>
+    <div class="cpks">${PALETTE.map(([n, c]) => `<button class="cpk${st.names[i].color === c ? ' on' : ''}${used.includes(c) ? ' used' : ''}" data-v="setColor" data-c="${c}"><i style="background:${c}"></i><span>${n}</span></button>`).join('')}</div></div>`;
 }
 
 export function tagsSheet() {
@@ -237,46 +236,125 @@ export function editorHtml() {
 }
 
 // ---------- data ----------
+// Data has four parts: charts, and lists of tasks, games and players you can search, filter and sort.
+const SEGS = [['charts', 'CHARTS'], ['tasks', 'TASKS'], ['games', 'GAMES'], ['players', 'PLAYERS']];
+const SORTS = {
+  tasks: [['recent', 'RECENT'], ['most', 'MOST PLAYED'], ['no', '#'], ['media', 'MEDIA']],
+  games: [['recent', 'RECENT'], ['oldest', 'OLDEST'], ['tasks', 'MOST TASKS'], ['score', 'TOP SCORE']],
+  players: [['wins', 'WINS'], ['points', 'POINTS'], ['avg', 'AVG'], ['name', 'NAME']],
+};
+const dui = () => { const d = (C.ui.data ||= {}); d.seg ||= 'charts'; d.q ||= {}; d.sort ||= {}; d.f ||= {}; return d; };
+const showOf = (t) => (t.where ? t.where.split(' · ')[0] : 'MINE');
+const resOf = (e) => resolveTeams(e.res || {});
+
+// Every time a task was played: quick runs and finished games.
+function plays() {
+  const out = [];
+  for (const r of S().runs || []) out.push({ taskId: r.taskId, at: r.at, kind: 'run', players: r.players, res: r, key: { run: r.id } });
+  for (const g of S().games || []) if (g.ended) g.taskIds.forEach((id, i) => out.push({ taskId: id, at: g.started + i, kind: 'game', players: g.players, res: g.results[i] || {}, key: { game: g.id } }));
+  return out;
+}
+function people() {
+  const m = new Map();
+  const add = (p, f) => { const o = m.get(p.id) || { id: p.id, name: p.name, color: p.color, games: 0, wins: 0, points: 0, gamePts: 0, taskWins: 0, plays: 0 }; o.name = p.name; o.color = p.color; f(o); m.set(p.id, o); };
+  for (const g of S().games.filter((x) => x.ended)) for (const p of g.players) add(p, (o) => { o.games += 1; o.gamePts += g.totals[p.id] ?? 0; if (g.winner === p.id) o.wins += 1; });
+  for (const e of plays()) {
+    const res = resOf(e); const sc = e.players.map((p) => scoreOfRes(res, p.id)); const hi = Math.max(0, ...sc);
+    e.players.forEach((p, i) => add(p, (o) => { o.plays += 1; o.points += sc[i]; if (hi > 0 && sc[i] === hi) o.taskWins += 1; }));
+  }
+  return [...m.values()];
+}
+const scoreOfRes = (res, pid) => (res.dq?.[pid] ? 0 : (res.points?.[pid] || 0) + (res.bonus?.[pid] ? 1 : 0));
+
 export function dataHtml() {
-  const games = S().games.filter((g) => g.ended);
-  const played = tasksPlayedHtml();
-  if (!games.length) return played ? `<div class="body">${played}</div>` : '<p class="empty">No games yet.<br>Finished games, quick runs, scores, photos and videos show up here, and are kept forever.</p>';
-  const people = new Map();
-  for (const g of games) for (const p of g.players) people.set(p.id, { ...p, ...(people.get(p.id) || {}), name: p.name, color: p.color });
-  const wins = {}; for (const g of games) wins[g.winner] = (wins[g.winner] || 0) + 1;
-  const list = [...people.values()].map((p) => ({ ...p, wins: wins[p.id] || 0 })).sort((a, b) => b.wins - a.wins);
-  const top = list.filter((p) => p.wins === list[0].wins && p.wins > 0);
-  const tasksPlayed = games.reduce((n, g) => n + g.taskIds.length, 0);
-  const avgMin = games.reduce((n, g) => n + (g.ended - g.started), 0) / games.length / 60000;
-  const avg = avgMin < 1 ? '<1' : Math.round(avgMin);
-  const max = Math.max(1, ...list.map((p) => p.wins));
-  const sel = C.ui.trendPid && people.has(C.ui.trendPid) ? C.ui.trendPid : list[0].id;
-  const series = games.filter((g) => g.players.some((p) => p.id === sel)).map((g) => g.totals[sel] ?? 0);
-  const W = 330; const H = 100; const hi = Math.max(1, ...series);
-  const pts = series.map((v, i) => `${series.length === 1 ? W / 2 : 8 + (i * (W - 16)) / (series.length - 1)},${H - 8 - (v / hi) * (H - 20)}`).join(' ');
-  const selP = people.get(sel);
-  return `<div class="body">
-    <div class="champ" style="padding:14px"><div class="cap">ALL-TIME CHAMPION</div><div class="who" style="font-size:24px">${top.length ? top.map((p) => esc(p.name)).join(' & ') : '—'}</div></div>
-    <div class="kpis"><div><div class="cap">Games</div><div class="v">${games.length}</div></div><div><div class="cap">Tasks</div><div class="v">${tasksPlayed}</div></div><div><div class="cap">Avg length</div><div class="v">${avg}m</div></div></div>
-    <div class="blk"><div class="sec cap">Wins · tap a name for their trend</div><div class="bars">${list.map((p) => `<button class="${p.id === sel ? 'sel' : ''}" data-v="trend" data-id="${p.id}"><span class="n" style="color:${p.color}">${esc(p.name)}</span><span class="bar"><i style="width:${(p.wins / max) * 100}%;background:${p.color}"></i></span><span class="v">${p.wins}</span></button>`).join('')}</div></div>
-    <div class="blk"><div class="sec cap">${esc(selP?.name || '')}'s score by game</div><div class="trend"><svg width="100%" height="110" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${selP?.color}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${series.length === 1 ? `<circle cx="${W / 2}" cy="${H - 8 - (series[0] / hi) * (H - 20)}" r="4" fill="${selP?.color}"/>` : ''}</svg></div></div>
-    ${played}
-    <div class="blk"><div class="sec cap">Every game · newest first</div><div class="hist">${[...games].reverse().map((g) => `<div><div class="top"><span>${esc(new Date(g.started).toLocaleDateString())} · ${g.taskIds.length} tasks</span><span style="color:${g.players.find((p) => p.id === g.winner)?.color}">★ ${esc(g.players.find((p) => p.id === g.winner)?.name || '')}</span></div><div class="sc">${g.players.map((p) => `${esc(p.name)} ${g.totals[p.id] ?? 0}`).join(' · ')}</div></div>`).join('')}</div></div>
-  </div>`;
+  const d = dui();
+  const any = plays().length;
+  const seg = `<div class="dseg">${SEGS.map(([k, l]) => `<button class="${d.seg === k ? 'on' : ''}" data-v="dseg" data-k="${k}">${l}</button>`).join('')}</div>`;
+  if (!any) return `${seg}<p class="empty">Nothing played yet.<br>Finished games and quick runs, with their scores, photos and videos, show up here and are kept forever.</p>`;
+  if (d.seg === 'charts') return `${seg}<div class="body">${chartsHtml()}</div>`;
+  const nf = Object.keys(d.f[d.seg] || {}).length;
+  const ph = { tasks: 'Search tasks played', games: 'Search games by player', players: 'Search players' }[d.seg];
+  const fbtn = d.seg === 'players' ? '' : `<button class="fbtn" data-v="dfilter" aria-label="Filters${nf ? `, ${nf} on` : ''}">${C.icon.filter}${nf ? `<span class="bdg">${nf}</span>` : ''}</button>`;
+  return `${seg}<div class="sbar"><div class="search">${C.icon.search}<input id="dq" type="search" autocomplete="off" placeholder="${ph}" value="${esc(d.q[d.seg] || '')}">${fbtn}</div></div>
+    <div class="srt"><span class="cap">Sort</span>${SORTS[d.seg].map(([k, l]) => `<button class="${(d.sort[d.seg] || SORTS[d.seg][0][0]) === k ? 'on' : ''}" data-v="dsort" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="body dbody" style="padding-top:0"><div class="hist" id="dlist">${dataListHtml()}</div></div>`;
 }
 
-// Every task you have played, newest first. Tap one for its scores, photos and videos.
-function tasksPlayedHtml() {
-  const last = new Map();
-  for (const r of S().runs || []) last.set(r.taskId, Math.max(last.get(r.taskId) || 0, r.at));
-  for (const g of S().games || []) if (g.ended) for (const id of g.taskIds) last.set(id, Math.max(last.get(id) || 0, g.started));
-  if (!last.size) return '';
-  const media = S().media || [];
-  const rows = [...last.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => C.findTask(id)).filter(Boolean).map((t) => {
-    const n = media.filter((m) => m.taskId === t.id).length;
-    return `<button data-r="hist" data-id="${t.id}"><div class="top"><span>${t.no ? `#${t.no} · ` : ''}${esc(t.where || 'MINE')}</span><span>${C.store.timesPlayed(t.id)}×${n ? ` · ${n} MEDIA` : ''}</span></div><div class="sc">${esc(t.first.length > 70 ? `${t.first.slice(0, 70)}…` : t.first)}</div></button>`;
-  }).join('');
-  return `<div class="blk"><div class="sec cap">Tasks played · tap for scores, photos, videos</div><div class="hist">${rows}</div></div>`;
+export function dataListHtml() {
+  const d = dui(); const q = (d.q[d.seg] || '').trim().toLowerCase(); const sort = d.sort[d.seg] || SORTS[d.seg][0][0]; const f = d.f[d.seg] || {};
+  const none = '<div class="more-row">Nothing matches.</div>';
+  if (d.seg === 'tasks') {
+    const by = new Map();
+    for (const e of plays()) { const o = by.get(e.taskId) || { id: e.taskId, n: 0, last: 0, wins: {}, pts: {} }; o.n += 1; o.last = Math.max(o.last, e.at); const res = resOf(e); const sc = e.players.map((p) => [p, scoreOfRes(res, p.id)]); const hi = Math.max(0, ...sc.map((x) => x[1])); for (const [p, v] of sc) { o.pts[p.name] = (o.pts[p.name] || 0) + v; if (hi > 0 && v === hi) o.wins[p.name] = (o.wins[p.name] || 0) + 1; } by.set(e.taskId, o); }
+    const media = S().media || [];
+    let rows = [...by.values()].map((o) => ({ ...o, t: C.findTask(o.id), m: media.filter((x) => x.taskId === o.id).length })).filter((o) => o.t);
+    const fs = Object.keys(f).filter((k) => k.startsWith('s:')).map((k) => k.slice(2)); const ft = Object.keys(f).filter((k) => k.startsWith('t:')).map((k) => k.slice(2));
+    rows = rows.filter((o) => (!q || `#${o.t.no} ${o.t.first} ${o.t.title || ''} ${o.t.where || ''}`.toLowerCase().includes(q))
+      && (!fs.length || fs.includes(showOf(o.t))) && (!ft.length || ft.some((k) => o.t.format === k || o.t.flags.includes(k))) && (!f.media || o.m));
+    rows.sort((a, b) => (sort === 'most' ? b.n - a.n || b.last - a.last : sort === 'no' ? (a.t.no ?? 1e9) - (b.t.no ?? 1e9) : sort === 'media' ? b.m - a.m || b.last - a.last : b.last - a.last));
+    return rows.map((o) => { const best = Object.entries(o.wins).sort((a, b) => b[1] - a[1] || (o.pts[b[0]] || 0) - (o.pts[a[0]] || 0))[0]; return `<button data-r="runs" data-id="${o.t.id}"><div class="top"><span>${o.t.no ? `#${o.t.no} · ` : ''}${esc(o.t.where || 'MINE')}</span><span>${o.n}×${o.m ? ` · ${o.m} MEDIA` : ''}</span></div><div class="sc">${esc(o.t.first.length > 70 ? `${o.t.first.slice(0, 70)}…` : o.t.first)}</div><div class="top" style="margin-top:4px"><span class="muted">LAST ${esc(new Date(o.last).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase())}</span><span class="muted">${best ? `BEST: ${esc(best[0])}` : ''}</span></div></button>`; }).join('') || none;
+  }
+  if (d.seg === 'games') {
+    const fp = Object.keys(f).filter((k) => k.startsWith('p:')).map((k) => k.slice(2));
+    let gs = S().games.filter((g) => g.ended).filter((g) => (!q || g.players.some((p) => p.name.toLowerCase().includes(q))) && (!fp.length || fp.every((id) => g.players.some((p) => p.id === id))));
+    const top = (g) => Math.max(0, ...Object.values(g.totals || {}));
+    gs.sort((a, b) => (sort === 'oldest' ? a.started - b.started : sort === 'tasks' ? b.taskIds.length - a.taskIds.length || b.started - a.started : sort === 'score' ? top(b) - top(a) : b.started - a.started));
+    return gs.map((g) => { const w = g.players.find((p) => p.id === g.winner); return `<button data-r="openGame" data-id="${g.id}"><div class="top"><span>${esc(new Date(g.started).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))} · ${g.taskIds.length} task${g.taskIds.length === 1 ? '' : 's'}</span>${w ? `<span style="color:${w.color}">★ ${esc(w.name)}</span>` : ''}</div><div class="sc">${[...g.players].sort((a, b) => (g.totals[b.id] ?? 0) - (g.totals[a.id] ?? 0)).map((p) => `${esc(p.name)} ${g.totals[p.id] ?? 0}`).join(' · ')}</div><div class="top" style="margin-top:4px"><span class="muted"></span><span class="muted">OPEN ›</span></div></button>`; }).join('') || none;
+  }
+  let ps = people().filter((p) => !q || p.name.toLowerCase().includes(q));
+  ps.sort((a, b) => (sort === 'points' ? b.points - a.points : sort === 'avg' ? b.points / (b.plays || 1) - a.points / (a.plays || 1) : sort === 'name' ? a.name.localeCompare(b.name) : b.wins - a.wins || b.taskWins - a.taskWins));
+  return ps.map((p) => `<div><div class="top"><span style="color:${p.color}">${esc(p.name)}</span><span>${p.wins} WIN${p.wins === 1 ? '' : 'S'}</span></div><div class="sc">${p.games} game${p.games === 1 ? '' : 's'} · ${p.plays} task${p.plays === 1 ? '' : 's'} · ${p.taskWins} task win${p.taskWins === 1 ? '' : 's'} · ${p.points} points · ${(p.points / (p.plays || 1)).toFixed(1)} a task</div></div>`).join('') || none;
+}
+
+function chartsHtml() {
+  const games = S().games.filter((g) => g.ended);
+  const all = plays();
+  const avgMin = games.length ? games.reduce((n, g) => n + (g.ended - g.started), 0) / games.length / 60000 : 0;
+  const kpis = `<div class="kpis"><div><div class="cap">Games</div><div class="v">${games.length}</div></div><div><div class="cap">Tasks</div><div class="v">${all.length}</div></div><div><div class="cap">Avg game</div><div class="v">${games.length ? `${avgMin < 1 ? '<1' : Math.round(avgMin)}m` : '—'}</div></div></div>`;
+  const ps = people();
+  // Wins: games won when there are games, otherwise tasks won.
+  const byGames = games.length > 0; const val = (p) => (byGames ? p.wins : p.taskWins);
+  const list = [...ps].sort((a, b) => val(b) - val(a) || b.points - a.points);
+  const mx = Math.max(1, ...list.map(val));
+  const sel = C.ui.trendPid && ps.some((p) => p.id === C.ui.trendPid) ? C.ui.trendPid : null;
+  const bars = `<div class="blk"><div class="sec cap">${byGames ? 'Games won' : 'Tasks won'} · tap a name</div><div class="bars">${list.map((p) => `<button class="${p.id === sel ? 'sel' : ''}" data-v="trend" data-id="${esc(p.id)}"><span class="n" style="color:${p.color}">${esc(p.name)}</span><span class="bar"><i style="width:${(val(p) / mx) * 100}%;background:${p.color}"></i></span><span class="v">${val(p)}</span></button>`).join('')}</div></div>`;
+  // Points per game (or per task when there are no games), last 8.
+  const series = byGames ? games.slice(-8).map((g) => ({ pts: g.totals, players: g.players })) : all.sort((a, b) => a.at - b.at).slice(-8).map((e) => { const res = resOf(e); return { pts: Object.fromEntries(e.players.map((p) => [p.id, scoreOfRes(res, p.id)])), players: e.players }; });
+  const W = 330; const H = 120; const hi = Math.max(1, ...series.flatMap((x) => Object.values(x.pts)));
+  const X = (i) => (series.length === 1 ? W / 2 : 10 + (i * (W - 20)) / (series.length - 1)); const Y = (v) => H - 8 - (v / hi) * (H - 20);
+  const shown = [...ps].sort((a, b) => b.plays - a.plays).slice(0, 6); if (sel && !shown.some((p) => p.id === sel)) shown.push(ps.find((p) => p.id === sel));
+  const lines = shown.map((p) => { const pts = series.map((x, i) => (x.pts[p.id] != null ? `${X(i).toFixed(1)},${Y(x.pts[p.id]).toFixed(1)}` : null)).filter(Boolean); const op = sel && sel !== p.id ? 0.25 : 1; const w = sel === p.id ? 3.5 : 2.2; return pts.length > 1 ? `<polyline points="${pts.join(' ')}" fill="none" stroke="${p.color}" stroke-width="${w}" opacity="${op}" vector-effect="non-scaling-stroke"/>` : pts.length ? `<circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="4" fill="${p.color}" opacity="${op}"/>` : ''; }).join('');
+  const line = `<div class="blk"><div class="sec cap">Points per ${byGames ? 'game' : 'task'} · last ${series.length}</div><div class="chart"><svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${lines}</svg><div class="leg">${shown.map((p) => `<span><i style="background:${p.color}"></i>${esc(p.name)}</span>`).join('')}</div></div></div>`;
+  // Tasks played by type.
+  const tc = {}; for (const e of all) { const t = C.findTask(e.taskId); if (!t) continue; for (const k of new Set([t.format, ...t.flags].filter((x) => x && x !== 'tiebreak'))) tc[k] = (tc[k] || 0) + 1; }
+  const types = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 8); const tmx = Math.max(1, ...types.map((x) => x[1]));
+  const tb = `<div class="blk"><div class="sec cap">Tasks played by type</div><div class="chart">${types.map(([k, v]) => `<div class="tb"><span>${esc(label(k))}</span><span class="bar"><i style="width:${(v / tmx) * 100}%"></i></span><b>${v}</b></div>`).join('')}</div></div>`;
+  // Games and quick runs per month, last 6 months.
+  const now = new Date(); const months = [...Array(6)].map((_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
+  const cnt = months.map((m) => [...games.map((g) => g.started), ...(S().runs || []).map((r) => r.at)].filter((ms) => { const d = new Date(ms); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }).length);
+  const cmx = Math.max(1, ...cnt);
+  const cols = `<div class="blk"><div class="sec cap">Games and quick runs per month</div><div class="chart cols">${months.map((m, i) => `<div class="col"><i style="height:${(cnt[i] / cmx) * 70}px"></i><b>${cnt[i]}</b><span>${m.toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span></div>`).join('')}</div></div>`;
+  return `${kpis}${bars}${line}${tb}${cols}`;
+}
+
+// The filter sheet for the task and game lists.
+export function dataSheet() {
+  if (C.ui.sheetV !== 'dfilter' || C.ui.tab !== 'data') return '';
+  const d = dui(); const f = (d.f[d.seg] ||= {});
+  const btn = (k, l) => `<button class="${f[k] ? 'on' : ''}" data-v="dfpick" data-k="${esc(k)}">${esc(l)}</button>`;
+  let inner = '';
+  if (d.seg === 'tasks') {
+    const ts = [...new Set(plays().map((e) => e.taskId))].map((id) => C.findTask(id)).filter(Boolean);
+    const shows = [...new Set(ts.map(showOf))].sort();
+    const types = [...new Set(ts.flatMap((t) => [t.format, ...t.flags]).filter((x) => x && x !== 'tiebreak'))];
+    inner = `<div class="sec cap" style="margin-top:10px">Show</div><div class="types g0">${shows.map((x) => btn(`s:${x}`, x)).join('')}</div>
+      <div class="sec cap" style="margin-top:14px">Type</div><div class="types g0">${types.map((x) => btn(`t:${x}`, label(x))).join('')}</div>
+      <div class="sec cap" style="margin-top:14px">Media</div><div class="types g0">${btn('media', 'HAS PHOTOS')}</div>`;
+  } else {
+    inner = `<div class="sec cap" style="margin-top:10px">Games with</div><div class="types g0 tp">${people().sort((a, b) => a.name.localeCompare(b.name)).map((p) => btn(`p:${p.id}`, p.name.toUpperCase())).join('')}</div>`;
+  }
+  return `<div class="dim" data-v="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Filter ${d.seg}</div>${inner}
+    <div class="two" style="margin-top:16px"><button class="btn-line" data-v="dfclear">CLEAR</button><button class="btn-fill" data-v="closeSheet">DONE</button></div></div>`;
 }
 
 // ---------- events ----------
@@ -289,7 +367,7 @@ export function handle(el, e) {
     // setup
     case 'pcount': {
       const st = setup(); const d = Number(el.dataset.d);
-      if (d > 0 && st.names.length < 8) { const used = st.names.map((p) => p.color); st.names.push({ name: '', color: shuffle(COLORS.filter((c) => !used.includes(c)))[0] }); }
+      if (d > 0 && st.names.length < MAX_PLAYERS) st.names.push({ name: '', color: nextColor(st.names.map((p) => p.color)) });
       if (d < 0 && st.names.length > 2) st.names.pop();
       C.store.put('setup', st); break;
     }
@@ -390,7 +468,12 @@ export function handle(el, e) {
     }
     case 'deleteCustom': C.ui.confirm = { title: 'Delete this task?', text: 'Your own task is removed for good.', button: 'DELETE', act: 'deleteCustomYes', id: el.dataset.id }; break;
     case 'deleteCustomYes': C.store.put('custom', S().custom.filter((t) => t.id !== C.ui.confirm.id)); C.ui.confirm = null; C.closeSheet(); C.afterCustomChange(); break;
-    case 'trend': C.ui.trendPid = el.dataset.id; break;
+    case 'trend': C.ui.trendPid = C.ui.trendPid === el.dataset.id ? null : el.dataset.id; break;
+    case 'dseg': dui().seg = el.dataset.k; C.ui.newScreen = true; break;
+    case 'dsort': dui().sort[dui().seg] = el.dataset.k; break;
+    case 'dfilter': C.ui.sheetV = 'dfilter'; break;
+    case 'dfpick': { const f = (dui().f[dui().seg] ||= {}); if (f[el.dataset.k]) delete f[el.dataset.k]; else f[el.dataset.k] = 1; break; }
+    case 'dfclear': dui().f[dui().seg] = {}; break;
     default: return false;
   }
   return false;

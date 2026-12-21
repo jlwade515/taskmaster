@@ -1,6 +1,26 @@
 import { lengthOf, setupOf } from './timer.js';
 // Game rules: picking tasks, judges, scoring, ties. No DOM, unit tested.
-export const COLORS = ['#2F6FDE', '#C2387A', '#2E8B57', '#D9822B', '#7A4FC4', '#1F8A9A', '#8A6A1C', '#5A5A5A'];
+// 20 plain colors, in the order new players get them.
+export const PALETTE = [['Red', '#D62828'], ['Blue', '#1F5FD1'], ['Green', '#2A9D3F'], ['Yellow', '#E3B505'], ['Orange', '#F07613'], ['Purple', '#7B3FC4'], ['Pink', '#E8559E'], ['Brown', '#8A5A2B'],
+  ['Black', '#1E1E1E'], ['Gray', '#8C8C8C'], ['Teal', '#14898A'], ['Navy', '#1D2D6B'], ['Lime', '#86BC24'], ['Maroon', '#7D1F2F'], ['Sky', '#3AA6E6'], ['Tan', '#C4A174'],
+  ['Olive', '#6B7323'], ['Magenta', '#B5179E'], ['Coral', '#F26B5B'], ['Mint', '#3CC4A0']];
+export const COLORS = PALETTE.map(([, c]) => c);
+export const MAX_PLAYERS = 20;
+// The first colors, used before round 6, mapped to the nearest plain color.
+export const OLD_COLORS = { '#2F6FDE': '#1F5FD1', '#C2387A': '#B5179E', '#2E8B57': '#2A9D3F', '#D9822B': '#F07613', '#7A4FC4': '#7B3FC4', '#1F8A9A': '#14898A', '#8A6A1C': '#8A5A2B', '#5A5A5A': '#8C8C8C' };
+// The next color in order that nobody has yet.
+export const nextColor = (used) => COLORS.find((c) => !used.includes(c)) || COLORS[used.length % COLORS.length];
+// Swap old colors for the plain ones everywhere they were saved. Returns true if anything changed.
+export function recolor(state) {
+  let changed = false;
+  const fix = (o) => { if (o && OLD_COLORS[o.color]) { o.color = OLD_COLORS[o.color]; changed = true; } };
+  for (const p of state.setup?.names || []) fix(p);
+  for (const g of [...(state.games || []), state.current].filter(Boolean)) g.players?.forEach(fix);
+  for (const r of [...(state.runs || []), state.run].filter(Boolean)) r.players?.forEach(fix);
+  for (const m of state.media || []) fix(m);
+  for (const p of state.players || []) fix(p);
+  return changed;
+}
 export const TYPE_KEYS = ['prize', 'live', 'team', 'mental', 'filmed', 'creative', 'physical', 'homework', 'social', 'solo', 'split', 'special'];
 
 export const DEFAULT_SETTINGS = { count: 5, types: {}, tags: {}, home: false, skipPlayed: true, rotate: false, secret: false, custom: false };

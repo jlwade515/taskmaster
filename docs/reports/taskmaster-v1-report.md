@@ -158,3 +158,19 @@ Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
 |---|---|---|
 | Sweden / Norway start times | Done | Read from YouTube transcripts (English or local language); see counts in the reply |
 | Denmark | Not possible | The Danish uploads have no transcript or chapters (subtitles burned into the picture); they open at the episode start |
+| Free transcription sites | Tried, stopped | Riverside errored; NoteGPT and WayinVideo need an account for videos with no captions. Dropped at your call |
+
+## Round 10 (21 Dec) — mockups: https://claude.ai/artifact/A2KeaZqnRYpVnjHqUZTNhn
+| Item | State | Notes |
+|---|---|---|
+| Player colors | Done | 20 plain named colors (red, blue, green, yellow, orange, purple, pink, brown, black, gray, teal, navy, lime, maroon, sky, tan, olive, magenta, coral, mint), given in that order. Old colors in saved games, runs, photos and setup switched to the nearest plain one |
+| Up to 20 players | Done | Two columns of name boxes; picker shows each color's name |
+| No zoom | Done | Pinch and double-tap zoom off on every page |
+| Taskmaster → the Host | Done | Task text ("the Taskmaster" → "the Host"), options ("Rotate host"), judge badge "HOST". The show's name stays (e.g. "Taskmaster theme tune", episode titles) |
+| EST labels | Removed | Everywhere |
+| Played count | Done | Right edge of each library row; PLAYED chip gone |
+| Pencil | Done | Edits text, time limit (m:ss, blank = none), length and setup; timers, filters and game picks use them; kept in edit history with revert |
+| Played → runs | Done | Played 3× › lists every quick run and game round of the task; tap one for its score screen, read only, with times, points, +1/DQ and its photos |
+| Media | Done | Photos and videos only, grouped by run with OPEN RUN › |
+| Data | Done | CHARTS (games won, points per game, tasks by type, games and quick runs per month) and TASKS / GAMES / PLAYERS lists with search, filter and sort; a game opens its scores and tasks |
+| Tests | 44 unit pass; new click-through e2e/r6 at 402×874 and 375×667, light and dark; older click-throughs pass; no console errors |

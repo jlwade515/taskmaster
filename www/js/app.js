@@ -1,8 +1,9 @@
 import { createStore } from './store.js';
 import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel, applyEdit } from './lib.js';
-import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
+import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, dataListHtml, dataSheet, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
 import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, watchUrl, ICON_CAM, ICON_PEN, ICON_PLAY } from './run.js';
 import { lengthOf, setupOf, shownBrief, LEN_LABEL, SETUP_LABEL } from './timer.js';
+import { recolor } from './game.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
@@ -73,11 +74,10 @@ function rowHtml(t) {
   const played = store.timesPlayed(t.id);
   const hiddenView = ui.scope === 'hidden';
   const chips = [
-    played ? `<span class="chip used">PLAYED ${played}×</span>` : '',
     t.where ? `<span class="chip show">${esc(t.where)}</span>` : '',
     ...chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`),
   ].join('');
-  const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : '';
+  const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : `<div class="pc">${played ? `${played}×` : ''}</div>`;
   return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${t.no ? `<span class="no">#${t.no}</span> ` : ''}${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
 }
 
@@ -92,7 +92,6 @@ function libraryHtml() {
     <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
 }
 
-const estTag = (x) => (x.est ? '<i class="est">EST</i>' : '');
 function taskSheet(t) {
   const played = store.timesPlayed(t.id);
   const fav = store.isFav(t.id); const hid = store.isHidden(t.id);
@@ -108,7 +107,7 @@ function taskSheet(t) {
     <div class="shead"><div class="m">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || t.showName || 'MINE')}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${t.edit ? '<span class="chip used">EDITED</span>' : ''}</div>
       <div class="sicons"><button class="sic" data-r="editText" data-id="${t.id}" aria-label="Edit task text">${ICON_PEN}</button>${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
     ${brief}
-    <div class="facts"><div><div class="cap">Length</div><div class="v">${esc(len.text)}${estTag(len)}</div></div><div><div class="cap">Setup</div><div class="v">${esc(su.text)}${estTag(su)}</div></div><div><div class="cap">Played</div><div class="v">${played ? `${played}×` : 'Never'}</div></div></div>
+    <div class="facts"><div><div class="cap">Length</div><div class="v">${esc(len.text)}</div></div><div><div class="cap">Setup</div><div class="v">${esc(su.text)}</div></div><div><div class="cap">Played</div>${played ? `<button class="v plink" data-r="runs" data-id="${t.id}">${played}× ›</button>` : '<div class="v">Never</div>'}</div></div>
     <div class="row2${t.video ? ' r4' : ''}"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button>${t.video ? `<a class="pill" href="${esc(watchUrl(t))}" target="_blank" rel="noopener" data-watch="${t.id}">${ICON_PLAY} WATCH</a>` : ''}</div>
     ${open ? `<div class="stags">${t.tags.length ? t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('') : '<span class="muted">No tags</span>'}</div>` : ''}
     ${t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
@@ -144,8 +143,8 @@ function filtersDrop() {
     <div class="sec cap">Tap to include, again to leave out</div>
     <div class="sec cap">Format${ii('format')}</div><div class="opts o4">${FMTS.map((k) => tri('fmt', k, label(k))).join('')}</div>
     <div class="sec cap">Type${ii('type')}</div><div class="opts o5">${TYPES.map((k) => tri('types', k, TYPE_SHORT[k] || label(k))).join('')}</div>
-    <div class="sec cap">Setup · estimated</div><div class="opts o4">${Object.entries(SETUP_SHORT).map(([k, l]) => tri('setup', k, l)).join('')}</div>
-    <div class="sec cap">Length of one go · estimated</div><div class="opts o4">${Object.entries(LEN_SHORT).map(([k, l]) => tri('len', k, l)).join('')}</div>
+    <div class="sec cap">Setup</div><div class="opts o4">${Object.entries(SETUP_SHORT).map(([k, l]) => tri('setup', k, l)).join('')}</div>
+    <div class="sec cap">Length of one go</div><div class="opts o4">${Object.entries(LEN_SHORT).map(([k, l]) => tri('len', k, l)).join('')}</div>
     <div class="sec cap">Tags · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()} tasks` : `${tags().length.toLocaleString()} tags`}</div>${tagPicker('lib', libSel())}
     <div class="sec cap">Show</div><div class="opts o6">${db.shows.map((x) => tri('show', x.id, x.code)).join('')}</div>
     </div><div class="two dfoot"><button class="btn-line" data-act="clearFilters">CLEAR</button><button class="btn-fill" data-act="close">DONE · ${filtersOn() ? `${shown.length.toLocaleString()} / ${libTasks().length.toLocaleString()}` : libTasks().length.toLocaleString()}</button></div></div>`;
@@ -209,7 +208,7 @@ function render() {
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
     ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
-    ${viewSheets()}${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
+    ${viewSheets()}${dataSheet()}${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
     ${toast ? `<div class="toast"><span>${esc(toast.text)}</span>${toast.undo ? '<button data-act="undo">UNDO</button>' : ''}</div>` : ''}`;
   renderedTab = ui.tab;
   placeDrop();
@@ -334,6 +333,7 @@ $app.addEventListener('input', (e) => {
   if (e.target.dataset.name != null) { handleNameInput(e.target); return; }
   if (e.target.dataset.he != null) { runInput(e.target); return; }
   if (e.target.id === 'tagq') { tagQuery = e.target.value; const r = document.getElementById('tres'); if (r) r.innerHTML = tagResults(e.target.dataset.mode, e.target.dataset.mode === 'lib' ? libSel() : playSel()); return; }
+  if (e.target.id === 'dq') { const d = ui.data; d.q[d.seg] = e.target.value; saveUi(); const l = document.getElementById('dlist'); if (l) l.innerHTML = dataListHtml(); return; }
   if (e.target.id !== 'q') return;
   ui.query = e.target.value;
   clearTimeout(qTimer);
@@ -361,9 +361,10 @@ function playTagToggle(g, add) {
 }
 function afterCustomChange() { custom = prepareCustom(store.state.custom); for (const t of custom) if (store.currentEdit(t.id)) applyEdit(t, store.currentEdit(t.id)); tagIdx = null; refilter(); }
 initRun({ store, ui, saveUi, log, applyEdit, refilter: () => { tagIdx = null; refilter(); }, render: () => render(), findTask, openTask: (id) => { sheet = { kind: 'task', id }; }, closeSheet: () => { sheet = null; }, setToast: (text) => { toast = { text }; }, parseId: (x) => (/^c/.test(x) ? x : Number(x)), rosterHtml: () => rosterHtml(), rosterPlayers: () => rosterPlayers() });
-initViews({ store, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
+initViews({ store, icon: ICON, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
 
 await store.load();
+if (recolor(store.state)) store.save();
 custom = prepareCustom(store.state.custom);
 for (const t of custom) if (store.currentEdit(t.id)) applyEdit(t, store.currentEdit(t.id));
 try {
@@ -373,6 +374,10 @@ try {
 } catch (err) { log('load-failed', String(err)); }
 refilter();
 render();
+
+// No zooming: pinch is blocked here, double-tap by touch-action in the CSS.
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 // Pull a sheet down to close it (same as tapping behind it). Only starts when the sheet is
 // scrolled to its top, so scrolling inside a long sheet still works.

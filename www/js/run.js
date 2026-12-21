@@ -1,8 +1,8 @@
 // Run one task right now (the red YOUR TIME STARTS NOW button), host setup, a task's history,
 // and the photo/video viewer. app.js owns the shell; views.js owns Play.
 import { esc, paras } from './lib.js';
-import { timerFor, fmt, pointsFromTimes } from './timer.js';
-import { scoreOf } from './game.js';
+import { timerFor, fmt, pointsFromTimes, lengthOf, setupOf, statedSecs } from './timer.js';
+import { scoreOf, resolveTeams } from './game.js';
 import { putFile, getFile, delFile, dropUrl, hydrate, videoLength, rotateBlob, cropBlob, saveOut, askPersist } from './media.js';
 
 let C; // { store, ui, render, findTask, log, openTask, rosterHtml, rosterPlayers, setToast }
@@ -50,7 +50,7 @@ export function rosterSheet() {
 
 // ---------- the run ----------
 function laneTime(l, now) { if (!l) return 0; return l.e != null ? l.e : l.s ? (now - l.s) / 1000 : 0; }
-const tenths = (s) => `${fmt(Math.floor(s))}.${Math.floor((s % 1) * 10)}`;
+const tenths = (s) => { const d = Math.floor(Math.round(s * 100) / 10); return `${fmt(Math.floor(d / 10))}.${d % 10}`; };
 
 function autoPoints(r) {
   if (r.mode === 'up' && r.goal) {
@@ -125,9 +125,9 @@ function scoreHtml(r, t) {
 // What the host setup says before any edit: the show's records and the estimated checklist.
 function originalOf(t) {
   const d = details?.[t.id] || {};
-  return { brief: (t._base?.brief || t.brief).flatMap((b) => b.text), places: (d.places || []).join(', '), presentation: d.presentation || '', need: t._base?.need || t.need || [], notes: d.notes || [], start: t.video?.at ?? null };
+  return { brief: (t._base?.brief || t.brief).flatMap((b) => b.text), secs: statedSecs(t), len: t.est?.length || null, setup: t.est?.setup || null, places: (d.places || []).join(', '), presentation: d.presentation || '', need: t._base?.need || t.need || [], notes: d.notes || [], start: t.video?.at ?? null };
 }
-const FIELD_NAME = { brief: 'Task text', start: 'Video start', places: 'Where on the show', presentation: 'How it was presented', need: 'Get ready', notes: 'Show notes' };
+const FIELD_NAME = { brief: 'Task text', secs: 'Time limit', len: 'Length', setup: 'Setup', start: 'Video start', places: 'Where on the show', presentation: 'How it was presented', need: 'Get ready', notes: 'Show notes' };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Save a new version: keep only what differs from the original.
 function saveEdit(t, next, label) {
@@ -159,7 +159,7 @@ function hostHtml(t) {
     ${videoHtml(t, h)}
     <div class="blk"><div class="sec cap">Where on the show</div>${details ? p(h.places) : wait}</div>
     <div class="blk"><div class="sec cap">How the brief was presented</div>${details ? p(h.presentation) : wait}</div>
-    <div class="blk"><div class="sec cap">Get ready${need.length && !t.edit?.need ? '<i class="est">EST</i>' : ''}</div>${need.length ? `<div class="cks">${need.map((x, i) => `<button class="ck${checks[i] ? ' on' : ''}" data-r="check" data-i="${i}"><span class="box">${checks[i] ? '✓' : ''}</span>${esc(x)}</button>`).join('')}</div>` : '<p class="ptext muted">Nothing to get ready</p>'}</div>
+    <div class="blk"><div class="sec cap">Get ready</div>${need.length ? `<div class="cks">${need.map((x, i) => `<button class="ck${checks[i] ? ' on' : ''}" data-r="check" data-i="${i}"><span class="box">${checks[i] ? '✓' : ''}</span>${esc(x)}</button>`).join('')}</div>` : '<p class="ptext muted">Nothing to get ready</p>'}</div>
     ${notes.length ? `<div class="blk"><div class="sec cap">Show notes · may spoil it</div>${open ? `${notes.map((n) => `<p class="ptext">${esc(n)}</p>`).join('')}<button class="more" data-r="notes">HIDE NOTES</button>` : `<button class="pill wide" data-r="notes">SHOW ${notes.length} NOTE${notes.length > 1 ? 'S' : ''}</button>`}</div>` : ''}
     ${historyHtml(t)}
   </div><div class="act"><div class="msg"></div><button class="btn" data-r="back">${need.length ? (left ? `DONE · ${left} TO CHECK` : 'DONE · ALL READY') : 'DONE'}</button></div>`;
@@ -197,14 +197,19 @@ function hostEditHtml(t) {
 function editTextSheet() {
   const d = C.ui.textEdit; const t = d && C.findTask(d.id);
   if (!t) return '';
+  const chips = (key, map) => Object.entries(map).map(([k, l]) => `<button class="${d[key] === k ? 'on' : ''}" data-r="etPick" data-f="${key}" data-k="${k}">${l}</button>`).join('');
   return `<div class="dim" data-r="etCancel"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Edit task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>
-    <textarea class="field ed" style="height:230px;margin:10px 0 0;width:100%" data-he="text">${esc(d.text)}</textarea>
-    <div class="two" style="margin-top:12px"><button class="btn-line" data-r="etCancel">CANCEL</button><button class="btn-fill" data-r="etSave">SAVE</button></div></div>`;
+    <textarea class="field ed" style="height:170px;margin:10px 0 0;width:100%" data-he="text">${esc(d.text)}</textarea>
+    <div class="sec cap" style="margin-top:14px">Time limit · m:ss · blank = none</div><div class="trow"><input class="field ed tin" data-he="secs" value="${esc(d.secs)}" placeholder="none" inputmode="numeric" autocomplete="off"><span class="muted">The countdown, or where a stopwatch stops</span></div>
+    <div class="sec cap" style="margin-top:14px">Length of one go</div><div class="types g0">${chips('len', { u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' })}</div>
+    <div class="sec cap" style="margin-top:14px">Setup</div><div class="types g0">${chips('setup', { none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' })}</div>
+    ${msg ? `<div class="msg" style="margin-top:10px">${esc(msg)}</div>` : ''}
+    <div class="two" style="margin-top:14px"><button class="btn-line" data-r="etCancel">CANCEL</button><button class="btn-fill" data-r="etSave">SAVE</button></div></div>`;
 }
 // Typing in an edit box only updates the draft; nothing redraws, so the keyboard stays put.
 export function runInput(el) {
   const k = el.dataset.he;
-  if (k === 'text') { C.ui.textEdit.text = el.value; return; }
+  if (k === 'text' || k === 'secs') { C.ui.textEdit[k] = el.value; return; }
   const d = C.ui.hostEdit; if (!d) return;
   if (el.dataset.i != null) d[k][Number(el.dataset.i)] = el.value; else d[k] = el.value;
 }
@@ -220,21 +225,63 @@ export function historyOf(taskId) {
 }
 const sameCtx = (m, key) => (key.run ? m.ctx?.run === key.run : m.ctx?.game === key.game);
 const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const keyAttr = (k) => (k.run ? `run:${k.run}` : `game:${k.game}`);
+const keyOf = (s) => { const [kind, id] = String(s).split(':'); return kind === 'run' ? { run: id } : { game: id }; };
+const scoresOf = (e) => { const res = resolveTeams(e.res || {}); return e.players.map((p) => ({ ...p, s: scoreOf(res, p.id) })).sort((a, b) => b.s - a.s); };
+const findEntry = (taskId, key) => historyOf(taskId).find((e) => (key.run ? e.key.run === key.run : e.key.game === key.game));
 
-function histHtml(t) {
-  const h = historyOf(t.id);
-  const ms = media().filter((m) => m.taskId === t.id);
+// Every run of a task: quick runs and games, newest first. Tap one to see it.
+function runsHtml(t) {
+  const h = historyOf(t.id); const ms = media().filter((m) => m.taskId === t.id);
   const rows = h.map((e) => {
-    const sc = e.players.map((p) => ({ ...p, s: scoreOf(e.res.teams ? { ...e.res, points: Object.fromEntries(Object.entries(e.res.teams).flatMap(([k, ids]) => ids.map((id) => [id, e.res.points?.[k]]))) } : e.res, p.id) })).sort((a, b) => b.s - a.s);
-    const top = sc.filter((p) => p.s === sc[0]?.s && p.s > 0);
-    const mine = ms.filter((m) => sameCtx(m, e.key));
-    return `<div><div class="top"><span>${esc(day(e.at))} · ${e.kind}</span>${top.length ? `<span style="color:${top[0].color}">★ ${top.map((p) => esc(p.name)).join(' & ')}</span>` : ''}</div><div class="sc">${sc.map((p) => `${esc(p.name)} ${p.s}`).join(' · ')}</div>${mine.length ? thumbsHtml(mine, 'sm') : ''}</div>`;
+    const sc = scoresOf(e); const top = sc.filter((p) => p.s === sc[0]?.s && p.s > 0);
+    const n = ms.filter((m) => sameCtx(m, e.key)).length;
+    return `<button data-r="openRun" data-id="${t.id}" data-key="${esc(keyAttr(e.key))}"><div class="top"><span>${esc(day(e.at))} · ${e.kind}</span>${top.length ? `<span style="color:${top[0].color}">★ ${top.map((p) => esc(p.name)).join(' & ')}</span>` : ''}</div><div class="sc">${sc.map((p) => `${esc(p.name)} ${p.s}`).join(' · ')}</div><div class="top" style="margin-top:4px"><span class="muted">${n ? `${n} PHOTO${n === 1 ? '' : 'S'} &amp; VIDEO${n === 1 ? '' : 'S'}` : ''}</span><span class="muted">OPEN ›</span></div></button>`;
   }).join('');
-  const n = C.store.timesPlayed(t.id);
+  return `<div class="body"><div class="blk"><div class="sec cap">#${t.no ?? ''} · ${esc(t.title || '')}</div>
+    ${rows ? `<div class="hist">${rows}</div>` : '<p class="ptext muted">Not played yet. Tap YOUR TIME STARTS NOW to run it.</p>'}</div></div>`;
+}
+
+// One run, read only: the same score screen as when it was scored.
+function runViewHtml(t, key) {
+  const e = findEntry(t.id, key);
+  if (!e) return '<p class="empty">This run is gone.</p>';
+  const res = resolveTeams(e.res || {}); const times = e.res.times || {};
+  const rows = e.players.map((p) => {
+    const tm = times[p.id]; const pts = res.points?.[p.id]; const dq = res.dq?.[p.id];
+    const extra = dq ? 'DQ' : res.bonus?.[p.id] ? '+1' : '';
+    const tcol = e.res.outs?.length ? (e.res.outs.includes(p.id) ? `OUT ${ord(e.res.outs.indexOf(p.id) + 1)}` : 'LAST') : tm != null ? (e.res.mode === 'up' && tm >= (e.res.cap || Infinity) ? 'TIME' : tenths(tm)) : '';
+    return `<div class="prow ro"><div class="nm" style="color:${p.color}">${esc(p.name)}</div>${tcol ? `<div class="rt">${tcol}</div>` : ''}<div class="pts">${[1, 2, 3, 4, 5].map((n) => `<span${!dq && pts === n ? ` style="background:${p.color};color:#fff"` : ''}>${n}</span>`).join('')}<span class="x">${extra}</span></div></div>`;
+  }).join('');
+  const mine = media().filter((m) => m.taskId === t.id && sameCtx(m, key));
+  return `<div class="body"><div class="champ" style="padding:12px"><div class="cap">${esc(day(e.at))} · ${e.kind} · read only</div><div class="who" style="font-size:17px;letter-spacing:.08em">#${t.no ?? ''} · ${esc(title(t))}</div></div>
+    <div class="award" style="padding-top:0"><div class="sec cap" style="margin:0 0 4px">${Object.keys(times).length ? 'Times and points' : 'Points'}</div>${rows}</div>
+    <div class="blk"><div class="sec cap">Photos &amp; videos from this run</div>${mine.length ? thumbsHtml(mine) : '<p class="ptext muted">None</p>'}</div></div>`;
+}
+
+// One finished game: its tasks in order, each opening that run.
+function gameViewHtml(g) {
+  if (!g) return '<p class="empty">This game is gone.</p>';
+  const rows = g.taskIds.map((id, i) => {
+    const t = C.findTask(id); if (!t) return '';
+    const res = resolveTeams(g.results[i] || {}); const sc = g.players.map((p) => ({ ...p, s: scoreOf(res, p.id) })).sort((a, b) => b.s - a.s);
+    const top = sc.filter((p) => p.s === sc[0]?.s && p.s > 0);
+    return `<button data-r="openRun" data-id="${t.id}" data-key="game:${esc(g.id)}"><div class="top"><span>${i + 1} · #${t.no ?? ''} · ${esc(t.where || 'MINE')}</span>${top.length ? `<span style="color:${top[0].color}">★ ${top.map((p) => esc(p.name)).join(' & ')}</span>` : ''}</div><div class="sc">${esc(t.first.length > 70 ? `${t.first.slice(0, 70)}…` : t.first)}</div><div class="sc" style="margin-top:2px">${sc.map((p) => `${esc(p.name)} ${p.s}`).join(' · ')}</div></button>`;
+  }).join('');
+  const w = g.players.find((p) => p.id === g.winner);
+  return `<div class="body"><div class="champ" style="padding:12px"><div class="cap">Winner</div><div class="who" style="font-size:22px">${w ? esc(w.name) : '—'}</div></div>
+    <div class="blk"><div class="sec cap">Final scores</div><div class="rank">${[...g.players].sort((a, b) => (g.totals[b.id] ?? 0) - (g.totals[a.id] ?? 0)).map((p, i) => `<div><span class="pos">${i + 1}</span><span class="nm" style="color:${p.color}">${esc(p.name)}</span><span class="sc">${g.totals[p.id] ?? 0}</span></div>`).join('')}</div></div>
+    <div class="blk"><div class="sec cap">Tasks · tap one to see it</div><div class="hist">${rows}</div></div></div>`;
+}
+
+// Media: only photos and videos, grouped by the run they came from.
+function mediaHtml(t) {
+  const h = historyOf(t.id); const ms = media().filter((m) => m.taskId === t.id);
+  const groups = h.map((e) => ({ e, list: ms.filter((m) => sameCtx(m, e.key)) })).filter((g) => g.list.length);
   const loose = ms.filter((m) => !h.some((e) => sameCtx(m, e.key)));
-  return `<div class="body"><div class="blk"><div class="sec cap">#${t.no ?? ''} · ${esc(t.title || '')} · played ${n}×</div>
-    ${rows ? `<div class="hist">${rows}</div>` : '<p class="ptext muted">Not played yet. Tap YOUR TIME STARTS NOW to run it.</p>'}</div>
-    ${loose.length ? `<div class="blk"><div class="sec cap">From a game in progress</div>${thumbsHtml(loose)}</div>` : ''}</div>`;
+  const blocks = groups.map(({ e, list }) => `<div class="blk"><button class="mrun" data-r="openRun" data-id="${t.id}" data-key="${esc(keyAttr(e.key))}">${e.kind === 'game' ? 'Game' : 'Quick run'} · ${esc(day(e.at))}<span>OPEN RUN ›</span></button>${thumbsHtml(list)}</div>`).join('');
+  return `<div class="body"><div class="blk"><div class="sec cap">#${t.no ?? ''} · ${ms.length} photo${ms.length === 1 ? '' : 's'} &amp; video${ms.length === 1 ? '' : 's'}</div>${ms.length ? '' : '<p class="ptext muted">No photos or videos yet. Add them on the score screen with the camera.</p>'}</div>
+    ${blocks}${loose.length ? `<div class="blk"><div class="mrun">From a game in progress</div>${thumbsHtml(loose)}</div>` : ''}</div>`;
 }
 
 // ---------- viewer ----------
@@ -265,7 +312,10 @@ export function viewOn() { const v = view(); if (v) return v; return C.ui.tab ==
 export function viewTitle(v) {
   const t = v.id != null ? C.findTask(v.id) : null;
   if (v.kind === 'host') return C.ui.hostEdit ? 'Edit host setup' : 'Host setup';
-  if (v.kind === 'hist') return `#${t?.no ?? ''} · History`;
+  if (v.kind === 'hist') return 'Media';
+  if (v.kind === 'runs') return `Played ${C.store.timesPlayed(v.id)}×`;
+  if (v.kind === 'game') { const g = S().games.find((x) => x.id === v.gid); return g ? `Game · ${day(g.started)}` : 'Game'; }
+  if (v.kind === 'runview') { const e = t && findEntry(t.id, v.key); return e ? day(e.at) : 'Run'; }
   if (v.kind === 'run') { const r = run(); const tt = r && C.findTask(r.taskId); return `#${tt?.no ?? ''} · ${r?.phase === 'score' ? 'Results' : 'Running'}`; }
   if (v.kind === 'viewer') { const m = media().find((x) => x.id === v.list[v.i]); return `${m?.type === 'video' ? 'Video' : 'Photo'} ${v.i + 1} of ${v.list.length}`; }
   return '';
@@ -275,7 +325,10 @@ export function viewHtml(v) {
   if (v.kind === 'run') { const r = run(); const t = r && C.findTask(r.taskId); if (!r || !t) { go(null); return ''; } return r.phase === 'score' ? scoreHtml(r, t) : runHtml(r, t); }
   const t = v.id != null ? C.findTask(v.id) : null;
   if (v.kind === 'host') return hostHtml(t);
-  if (v.kind === 'hist') return histHtml(t);
+  if (v.kind === 'hist') return mediaHtml(t);
+  if (v.kind === 'runs') return runsHtml(t);
+  if (v.kind === 'game') return gameViewHtml(S().games.find((x) => x.id === v.gid));
+  if (v.kind === 'runview') return runViewHtml(t, v.key);
   if (v.kind === 'viewer') return viewerHtml(v);
   return '';
 }
@@ -424,11 +477,14 @@ export async function handleRun(el) {
       C.store.addRun(rec); C.store.markPlayed(r.taskId, r.id);
       const secs = r.mode === 'up' ? Object.values(r.lanes).filter((l) => l.e != null && !l.capped).map((l) => l.e) : r.mode === 'elim' ? [(r.end - r.t0) / 1000] : [];
       C.store.addTimes(r.taskId, secs);
-      C.store.put('run', null); go(null); C.log('run-save', r.taskId); C.openTask(r.taskId); C.setToast('Saved. See it under MEDIA or in Data.');
+      C.store.put('run', null); go(null); C.log('run-save', r.taskId); C.openTask(r.taskId); C.setToast('Saved. Tap Played to see it again.');
       break;
     }
     case 'host': go({ kind: 'host', id: C.parseId(el.dataset.id) }); C.closeSheet(); break;
-    case 'hist': go({ kind: 'hist', id: C.parseId(el.dataset.id), fromSheet: C.ui.tab === 'library' }); C.closeSheet(); break;
+    case 'hist': go({ kind: 'hist', id: C.parseId(el.dataset.id), fromSheet: !v && C.ui.tab === 'library' }); C.closeSheet(); break;
+    case 'runs': go({ kind: 'runs', id: C.parseId(el.dataset.id), fromSheet: !v && C.ui.tab === 'library' }); C.closeSheet(); break;
+    case 'openGame': go({ kind: 'game', gid: el.dataset.id }); break;
+    case 'openRun': go({ kind: 'runview', id: C.parseId(el.dataset.id), key: keyOf(el.dataset.key), back: v || null, fromSheet: !v && C.ui.tab === 'library' }); C.closeSheet(); break;
     case 'check': { const t = v.id; const c = ((C.ui.checks ||= {})[t] ||= {}); const i = el.dataset.i; c[i] = !c[i]; C.saveUi(); break; }
     case 'notes': C.ui.notesOpen = !C.ui.notesOpen; C.saveUi(); break;
     case 'hostEdit': { const t = C.findTask(v.id); if (!details) break; const h = shownHost(t); C.ui.newScreen = true; C.ui.hostEdit = { start: h.start ? fmt(h.start) : '', brief: h.brief.join('\n\n'), places: h.places, presentation: h.presentation, need: [...h.need], notes: [...h.notes] }; break; }
@@ -440,7 +496,7 @@ export async function handleRun(el) {
       const brief = paras(d.brief); if (!brief.length) { msg = 'The task needs some text'; break; }
       let start = h0start(t);
       if (t.video?.kind === 'episode') { if (d.start.trim() === '') start = null; else { start = toSecs(d.start); if (start == null) { msg = 'Start time looks like 6:09'; break; } } }
-      saveEdit(t, { brief, start, places: d.places.trim(), presentation: d.presentation.trim(), need: d.need.map((x) => x.trim()).filter(Boolean), notes: d.notes.map((x) => x.trim()).filter(Boolean) });
+      saveEdit(t, { ...shownHost(t), brief, start, places: d.places.trim(), presentation: d.presentation.trim(), need: d.need.map((x) => x.trim()).filter(Boolean), notes: d.notes.map((x) => x.trim()).filter(Boolean) });
       C.ui.hostEdit = null; C.ui.newScreen = true; (C.ui.checks ||= {})[t.id] = {}; break;
     }
     case 'revert': {
@@ -456,17 +512,26 @@ export async function handleRun(el) {
       C.store.addEdit(t.id, { at: Date.now(), snap, changed: Object.keys(FIELD_NAME).filter((k) => !same((snap || {})[k], prev[k])), label });
       C.applyEdit(t, snap); C.refilter(); C.ui.confirm = null; C.ui.revertTo = null; (C.ui.checks ||= {})[t.id] = {}; C.log('edit-revert', `${t.id}:${i}`); break;
     }
-    case 'editText': { const t = C.findTask(C.parseId(el.dataset.id)); C.ui.textEdit = { id: t.id, text: t.brief.flatMap((b) => b.text).join('\n\n') }; C.ui.sheetV = 'editText'; C.closeSheet(); break; }
+    case 'editText': {
+      const t = C.findTask(C.parseId(el.dataset.id)); const tm = timerFor(t);
+      C.ui.textEdit = { id: t.id, text: t.brief.flatMap((b) => b.text).join('\n\n'), secs: tm.secs && tm.mode !== 'none' ? fmt(tm.secs) : '', len: lengthOf(t, C.store.avgTime(t.id)).bucket, setup: setupOf(t).level, lenSet: !!t.edit?.len };
+      C.ui.sheetV = 'editText'; C.closeSheet(); break;
+    }
+    case 'etPick': { const d = C.ui.textEdit; const f = el.dataset.f; d[f] = d[f] === el.dataset.k ? null : el.dataset.k; if (f === 'len') d.lenSet = true; break; }
     case 'etCancel': { const id = C.ui.textEdit?.id; C.ui.textEdit = null; C.ui.sheetV = null; if (id != null) C.openTask(id); break; }
     case 'etSave': {
-      const t = C.findTask(C.ui.textEdit.id); const brief = paras(C.ui.textEdit.text);
-      if (!brief.length) break;
+      const d = C.ui.textEdit; const t = C.findTask(d.id); const brief = paras(d.text);
+      if (!brief.length) { msg = 'The task needs some text'; break; }
+      const secs = d.secs.trim() === '' ? null : toSecs(d.secs);
+      if (secs === undefined || (d.secs.trim() !== '' && !secs)) { msg = 'Time limit looks like 1:00'; break; }
       if (!details) { try { details = await (await fetch('data/details.json')).json(); } catch { details = {}; } }
-      saveEdit(t, { ...shownHost(t), brief });
+      const cur = shownHost(t);
+      saveEdit(t, { ...cur, brief, secs, setup: d.setup, len: d.lenSet ? d.len : cur.len });
       C.ui.textEdit = null; C.ui.sheetV = null; C.openTask(t.id); break;
     }
     case 'back': {
       if (v?.kind === 'viewer') { C.ui.crop = null; go(v.back || null); break; }
+      if ((v?.kind === 'runview' || v?.kind === 'runs') && v.back) { go(v.back); break; }
       if (v?.kind === 'host' && C.ui.hostEdit) { C.ui.hostEdit = null; break; }
       const id = v?.id; const reopen = v?.kind === 'host' || v?.fromSheet; go(null);
       if (reopen && id != null) C.openTask(id);

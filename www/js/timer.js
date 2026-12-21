@@ -18,7 +18,9 @@ export function timerFor(t) {
   if (t.lastStanding) return { mode: 'elim', why: 'Last one standing' };
   const txt = briefText(t);
   const m = txt.match(LIMIT);
-  const secs = m ? Math.round((/^\d/.test(m[1]) ? Number(m[1]) : WORDS[m[1].toLowerCase()]) * UNIT[m[2].toLowerCase()]) : null;
+  let secs = m ? Math.round((/^\d/.test(m[1]) ? Number(m[1]) : WORDS[m[1].toLowerCase()]) * UNIT[m[2].toLowerCase()]) : null;
+  // A time limit you set with the pencil wins over the brief (null means no limit).
+  if (t.edit && 'secs' in t.edit) secs = t.edit.secs || null;
   if (secs && secs >= 86400) return { mode: 'none', why: `Runs over ${secs >= 604800 ? 'weeks' : 'days'}`, secs };
   const goal = FASTEST.test(txt) ? 'fastest' : LONGEST.test(txt) ? 'longest' : null;
   if (goal) return { mode: 'up', goal, cap: secs || null, why: goal === 'fastest' ? 'Fastest wins' : 'Longest wins' };
@@ -48,15 +50,21 @@ export function pointsFromTimes(times, goal, top = 5) {
 }
 
 // How long one attempt takes, best source first: your own timings, then the brief's stated limit,
-// then the estimate (marked est). bucket: 'u2' | '2-10' | '10-30' | '30+' | null.
+// then the estimate. A length you set with the pencil comes first. bucket: 'u2' | '2-10' | '10-30' | '30+' | null.
 export const LEN_LABEL = { u2: 'Under 2 min', '2-10': '2–10 min', '10-30': '10–30 min', '30+': '30+ min' };
 export const SETUP_LABEL = { none: 'Nothing', household: 'Household items', props: 'Special props', space: 'Big space' };
 export const bucketOf = (secs) => (secs < 120 ? 'u2' : secs < 600 ? '2-10' : secs < 1800 ? '10-30' : '30+');
 export function lengthOf(t, avg = null) {
+  if (t.edit?.len) return { bucket: t.edit.len, text: LEN_LABEL[t.edit.len], est: false, set: true };
   if (avg) return { bucket: bucketOf(avg), text: `~${fmt(avg)}`, est: false, mine: true };
   const tm = timerFor(t);
   if (tm.mode === 'down') return { bucket: bucketOf(tm.secs), text: fmt(tm.secs), est: false };
   const b = t.est?.length;
   return b ? { bucket: b, text: LEN_LABEL[b], est: true } : { bucket: null, text: '—', est: false };
 }
-export const setupOf = (t) => (t.est?.setup ? { level: t.est.setup, text: SETUP_LABEL[t.est.setup], est: true } : { level: null, text: '—', est: false });
+export function setupOf(t) {
+  const lv = t.edit?.setup || t.est?.setup;
+  return lv ? { level: lv, text: SETUP_LABEL[lv], est: !t.edit?.setup } : { level: null, text: '—', est: false };
+}
+// The time limit the brief itself gives, before any edit.
+export const statedSecs = (t) => timerFor({ ...t, edit: null, brief: t._base?.brief || t.brief }).secs ?? null;

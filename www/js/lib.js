@@ -68,8 +68,8 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
 
 // Plain-English meanings, shown behind the ⓘ buttons. From the source's own field definitions.
 export const INFO_FORMAT = [
-  ['prize', 'Everyone brings in an item. The Taskmaster ranks them; the winner takes them all.'],
-  ['filmed', 'Done ahead of time at the Taskmaster house or on location, shown on video.'],
+  ['prize', 'Everyone brings in an item. The Host ranks them; the winner takes them all.'],
+  ['filmed', 'Done ahead of time at the house or on location, shown on video.'],
   ['live', 'Done in the studio in front of the audience, usually last in an episode.'],
   ['homework', 'Done at home or elsewhere before the show, then shown in the studio.'],
 ];

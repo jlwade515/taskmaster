@@ -59,3 +59,17 @@ test('every task with a brief has a setup estimate', () => {
   const sure = data.tasks.filter((t) => t.brief.length);
   assert.equal(sure.filter((t) => !t.est?.setup).length, 0);
 });
+
+test('a time limit, length and setup set with the pencil win', async () => {
+  const { timerFor, lengthOf, setupOf, statedSecs } = await import('../www/js/timer.js');
+  const t = { format: 'filmed', brief: [{ text: ['Eat a melon. You have one minute.'] }], est: { setup: 'props', length: 'u2' } };
+  assert.equal(timerFor(t).secs, 60);
+  const e = { ...t, _base: { brief: t.brief }, edit: { secs: 300, len: '10-30', setup: 'none' } };
+  assert.equal(timerFor(e).mode, 'down');
+  assert.equal(timerFor(e).secs, 300);
+  assert.equal(lengthOf(e).bucket, '10-30');
+  assert.equal(setupOf(e).level, 'none');
+  assert.equal(statedSecs(e), 60);
+  const off = { ...t, edit: { secs: null } };
+  assert.equal(timerFor(off).mode, 'none');
+});
