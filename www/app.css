@@ -393,3 +393,20 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .pl.pgrid .prw{display:flex;gap:6px}
 .pl.pgrid .pchip{flex:1 1 0;height:44px;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:41px;text-align:center}
 .pl.pgrid.c1 .pchip{font-size:16px}.pl.pgrid.c2 .pchip{font-size:15px}.pl.pgrid.c3 .pchip{font-size:14px}.pl.pgrid.c4 .pchip{font-size:12px;letter-spacing:.05em}
+
+/* Opening screen: stopwatch ticks once over a grid with drifting silver clouds and grain (approved 21 Dec). */
+#splash{position:fixed;inset:0;z-index:9999;background:var(--bg);overflow:hidden;transition:opacity .45s ease;--bl:#F4F5F7;--face:#FFFFFF}
+:root[data-theme=dark] #splash{--bl:#272A2E;--face:#2A2D31}
+#splash.out{opacity:0;pointer-events:none}
+#splash .g{position:absolute;inset:0;background-size:calc(72px*var(--s,1)) calc(72px*var(--s,1));background-position:center center}
+#splash .base{--w:calc(2.3px*var(--s,1));background-image:linear-gradient(var(--bl) var(--w),transparent var(--w)),linear-gradient(90deg,var(--bl) var(--w),transparent var(--w))}
+#splash .holo{--w:calc(2.3px*var(--s,1));--m:linear-gradient(#000 var(--w),transparent var(--w)),linear-gradient(90deg,#000 var(--w),transparent var(--w));-webkit-mask-image:var(--m);mask-image:var(--m);-webkit-mask-size:calc(72px*var(--s,1)) calc(72px*var(--s,1));mask-size:calc(72px*var(--s,1)) calc(72px*var(--s,1));-webkit-mask-position:center center;mask-position:center center}
+#splash canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#splash .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#splash .mid>div{display:flex;flex-direction:column;align-items:center;gap:22px;transform:scale(var(--s,1))}
+#splash .wm{white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:4px;font:400 30px Archivo;letter-spacing:.2em;line-height:1.05;color:var(--ink)}
+#splash .wm span{padding-left:.2em;text-shadow:3px 0 0 var(--bg),-3px 0 0 var(--bg),0 3px 0 var(--bg),0 -3px 0 var(--bg),2px 2px 0 var(--bg),-2px 2px 0 var(--bg),2px -2px 0 var(--bg),-2px -2px 0 var(--bg)}
+#splash .wm b{font-weight:800}
+#splash .hand{transform-box:view-box;transform-origin:50% 56.25%;transform:rotate(45deg);animation:sp-tick 1.6s linear .15s both}
+@media (prefers-reduced-motion:reduce){#splash .hand{animation:none}}
+@keyframes sp-tick{0.000%{transform:rotate(-315deg)}2.188%{transform:rotate(-297deg)}5.000%{transform:rotate(-297deg)}7.187%{transform:rotate(-279deg)}10.000%{transform:rotate(-279deg)}12.188%{transform:rotate(-261deg)}15.000%{transform:rotate(-261deg)}17.188%{transform:rotate(-243deg)}20.000%{transform:rotate(-243deg)}22.188%{transform:rotate(-225deg)}25.000%{transform:rotate(-225deg)}27.188%{transform:rotate(-207deg)}30.000%{transform:rotate(-207deg)}32.188%{transform:rotate(-189deg)}35.000%{transform:rotate(-189deg)}37.188%{transform:rotate(-171deg)}40.000%{transform:rotate(-171deg)}42.188%{transform:rotate(-153deg)}45.000%{transform:rotate(-153deg)}47.188%{transform:rotate(-135deg)}50.000%{transform:rotate(-135deg)}52.188%{transform:rotate(-117deg)}55.000%{transform:rotate(-117deg)}57.188%{transform:rotate(-99deg)}60.000%{transform:rotate(-99deg)}62.187%{transform:rotate(-81deg)}65.000%{transform:rotate(-81deg)}67.187%{transform:rotate(-63deg)}70.000%{transform:rotate(-63deg)}72.188%{transform:rotate(-45deg)}75.000%{transform:rotate(-45deg)}77.187%{transform:rotate(-27deg)}80.000%{transform:rotate(-27deg)}82.187%{transform:rotate(-9deg)}85.000%{transform:rotate(-9deg)}87.188%{transform:rotate(9deg)}90.000%{transform:rotate(9deg)}92.187%{transform:rotate(27deg)}95.000%{transform:rotate(27deg)}97.188%{transform:rotate(45deg)}100%{transform:rotate(45deg)}}

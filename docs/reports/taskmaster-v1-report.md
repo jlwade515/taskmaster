@@ -196,3 +196,12 @@ Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
 | Running screen helper text | Removed | Stopwatch and knock-out lines |
 | Who is playing | Done | Cards fill the width; up to 4 across and 5 rows; rows kept even (5 → 3+2, 7 → 4+3, 13 → 4+3+3+3); smaller text with more columns |
 | Saved player colors | Reset once | Your saved setup now runs red, blue, green, yellow, … in order; past games keep their colors |
+
+## Round 12 (21 Dec) — opening screen and app icon (same steps as FOOD FEUD)
+Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/artifact/GUkX6pQRyrGaXpA1Vef84m, https://claude.ai/artifact/5My2MfcGPkZVbonMem3QBN
+| Item | State | Notes |
+|---|---|---|
+| Stopwatch hand | Done | Thin straight hand everywhere (header, tab icon, home-screen icons) |
+| App icon | Kept | Light gray, navy stopwatch, orange button and hand |
+| Opening screen | Done | Stopwatch over YOUR TIME **STARTS** NOW. White watch face (charcoal in dark mode). The hand ticks once, 20 sharp ticks in 1.6 s, and stops where the icon's hand points. 72 px grid a shade lighter than the background; silver clouds drift through the grid lines only, random each launch (same engine as FOOD FEUD); grain stays put and comes up where clouds pass. About 2 s, tap to skip, scales to iPad. Still when the phone asks for reduced motion; skipped in automated tests |
+| Tests | 45 unit pass; opening screen checked at 402×874, 375×667 and iPad in light and dark (about 65 fps); all click-throughs pass; no console errors |
