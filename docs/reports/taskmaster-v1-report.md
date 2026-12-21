@@ -131,3 +131,12 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 |---|---|---|
 | Filter button (option B) | Done | Small 3-line icon at the screen edge; red circle badge with the number of filters on, hidden when none |
 | YouTube links | Not started | Data has a task clip for 667 tasks and a full episode for 1,670 (2,009 total); no start times |
+
+## Round 9 (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| WATCH button (option A) | Done | 4th button on the task; opens the task's own clip (667) or the full episode from where the task starts |
+| Start times from episode chapters | Done | Read in the cloud browser for all 301 episodes: 978 task start times; UK and Junior nearly complete (UK: 648 with a start, 301 clips, 97 without) |
+| Your own start time | Done | Host setup pencil → "Video starts at", kept in edit history |
+| Transcript pass | Not started | NZ, AU and Nordic uploads have no chapters; 168 episodes / 696 tasks to read from YouTube transcripts |
+| Data fix | Done | Episode 220's listed video was a different episode; its link is dropped |

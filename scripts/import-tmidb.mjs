@@ -66,11 +66,14 @@ for (const r of embeds) {
   if (r.page_type === 'task' && r.category === 'task' && !clipOf.has(r.page_id)) clipOf.set(r.page_id, r.slug);
   if (r.page_type === 'episode' && r.category === 'full episode' && !epVideo.has(r.page_id)) epVideo.set(r.page_id, r.slug);
 }
+// Episodes whose listed video is a different episode (checked on YouTube).
+let WRONG = [];
+try { WRONG = JSON.parse(await readFile(path.join(root, 'data', 'videos', 'wrong-episode-video.json'), 'utf8')); } catch {}
 let STARTS = {};
 try { STARTS = JSON.parse(await readFile(path.join(root, 'data', 'videos', 'starts.json'), 'utf8')); } catch {}
 const videoFor = (t) => {
   if (clipOf.has(t.id)) return { v: clipOf.get(t.id), kind: 'clip', at: null };
-  const ev = epVideo.get(t.episode_id);
+  const ev = WRONG.includes(t.episode_id) ? null : epVideo.get(t.episode_id);
   if (!ev) return null;
   const s = STARTS[t.id];
   return { v: ev, kind: 'episode', at: s && s[0] === ev ? s[1] : null };
