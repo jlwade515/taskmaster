@@ -174,3 +174,10 @@ Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
 | Media | Done | Photos and videos only, grouped by run with OPEN RUN › |
 | Data | Done | CHARTS (games won, points per game, tasks by type, games and quick runs per month) and TASKS / GAMES / PLAYERS lists with search, filter and sort; a game opens its scores and tasks |
 | Tests | 44 unit pass; new click-through e2e/r6 at 402×874 and 375×667, light and dark; older click-throughs pass; no console errors |
+
+## Round 10b (21 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Played count | Done | Boxed like the episode chip, at the right end of the chip row; task text now uses the full width |
+| Task sheet Length / Setup / Played | Done | Left edge, center, right edge |
+| Search clear × | Fixed | Stayed after the filter button while typing; now sits before it |

@@ -76,8 +76,9 @@ function rowHtml(t) {
   const chips = [
     t.where ? `<span class="chip show">${esc(t.where)}</span>` : '',
     ...chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`),
+    played ? `<span class="chip show pcnt">${played}×</span>` : '',
   ].join('');
-  const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : `<div class="pc">${played ? `${played}×` : ''}</div>`;
+  const right = hiddenView ? `<button class="restore" data-act="unhide" data-id="${t.id}">SHOW</button>` : '';
   return `<div class="row${played ? ' played' : ''}" data-open="${t.id}"><div class="b"><div class="q">${t.no ? `<span class="no">#${t.no}</span> ` : ''}${esc(t.first)}</div><div class="m">${chips}</div></div>${right}</div>`;
 }
 
@@ -344,7 +345,7 @@ $app.addEventListener('input', (e) => {
     const tmp = document.createElement('div'); tmp.innerHTML = libraryHtml();
     list.replaceWith(tmp.querySelector('#list'));
     const s = document.querySelector('.search');
-    if (ui.query && !s.querySelector('.clr')) s.insertAdjacentHTML('beforeend', '<button class="clr" data-act="clear" aria-label="Clear">×</button>');
+    if (ui.query && !s.querySelector('.clr')) s.querySelector('.fbtn').insertAdjacentHTML('beforebegin', '<button class="clr" data-act="clear" aria-label="Clear">×</button>');
     if (!ui.query) s.querySelector('.clr')?.remove();
     watchSentinel();
   }, 120);
