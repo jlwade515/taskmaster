@@ -181,3 +181,11 @@ Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
 | Played count | Done | Boxed like the episode chip, at the right end of the chip row; task text now uses the full width |
 | Task sheet Length / Setup / Played | Done | Left edge, center, right edge |
 | Search clear × | Fixed | Stayed after the filter button while typing; now sits before it |
+
+## Round 11 (21 Dec) — mockups: https://claude.ai/artifact/8GM5G6wWbbc4pwY7G9AmBv, https://claude.ai/artifact/NjNP9DKcJCLP8AM8rX2dHm
+| Item | State | Notes |
+|---|---|---|
+| Colors (option A) | Done | Off-white #F7F7F4 cards, light gray #E9EBEE page, silver #C4CAD2 lines, navy-gray #33496A buttons and numbers, deep navy #1E2A3B text. Dark: charcoal #1D1F22 / #2A2D31, steel blue #5B7CAB buttons. The shade behind sheets is navy, not brown |
+| Stopwatch | Done | Top-right button and hand in bright orange #F07613, in the header, browser tab icon and home-screen icons (regenerated) |
+| Kept | — | Player colors; manila envelope and red wax seal in game play |
+| Tests | 44 unit pass; click-throughs at 402×874 and 375×667, light and dark; no console errors |

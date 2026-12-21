@@ -4,10 +4,10 @@
 @font-face{font-family:Archivo;font-weight:600;src:url(fonts/archivo-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:Archivo;font-weight:700;src:url(fonts/archivo-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:Archivo;font-weight:800;src:url(fonts/archivo-latin-800-normal.woff2) format('woff2')}
-/* Seven tokens, light and dark. Square shapes everywhere. */
-:root{--bg:#EADCBE;--bg2:#F6EEDB;--line:#D3C09B;--ink:#2A1D14;--ink2:#6F5A45;--accent:#A61E16;--red:#A61E16;
+/* Navy, silver and off-white; charcoal in dark mode. Square shapes everywhere. */
+:root{--bg:#E9EBEE;--bg2:#F7F7F4;--line:#C4CAD2;--ink:#1E2A3B;--ink2:#5C6878;--accent:#33496A;--red:#33496A;--orange:#F07613;
 --p1:#2F6FDE;--p2:#C2387A;--p3:#2E8B57;--p4:#D9822B;--p5:#7A4FC4;--p6:#1F8A9A;--p7:#8A6A1C;--p8:#5A5A5A;color-scheme:light}
-:root[data-theme=dark]{--bg:#1C1511;--bg2:#2A201A;--line:#45372C;--ink:#F1E6CF;--ink2:#B5A387;--accent:#D8483A;--red:#D8483A;color-scheme:dark}
+:root[data-theme=dark]{--bg:#1D1F22;--bg2:#2A2D31;--line:#41464D;--ink:#EDEFF2;--ink2:#A7AEB8;--accent:#5B7CAB;--red:#5B7CAB;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;border-radius:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
@@ -61,7 +61,7 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--i
 .restore{align-self:center;flex:none;font:500 11px Archivo;letter-spacing:.12em;color:var(--accent);border:1.5px solid var(--accent);background:none;padding:9px 10px}
 .more-row{padding:24px 16px;text-align:center;color:var(--ink2);font-size:13px}
 /* Sheets */
-.dim{position:fixed;inset:0;background:rgba(42,29,20,.45);z-index:10}
+.dim{position:fixed;inset:0;background:rgba(20,28,40,.45);z-index:10}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg2);border-top:3px solid var(--accent);padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:88dvh;overflow-y:auto}
 .grab{width:40px;height:5px;background:var(--line);margin:0 auto 14px}
 .sheet .brief{font-size:19px;font-weight:400;line-height:1.32;margin:12px 0 0}
@@ -149,8 +149,8 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--i
 .env-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;perspective:900px;min-height:0}
 .env{width:330px;height:220px;position:relative;border:0;background:none;padding:0}
 .env .back{position:absolute;inset:0;background:#D9C39A;box-shadow:0 8px 24px rgba(60,35,15,.25)}
-.env .letter{position:absolute;left:14px;right:14px;top:14px;height:190px;background:#FBF5E6;color:#2A1D14;padding:18px 16px;text-align:left;overflow:hidden;opacity:0;z-index:1;transition:transform .9s cubic-bezier(.2,.8,.2,1) .55s,height .9s ease .55s,opacity .2s ease .5s}
-.env .letter .cap{color:#A61E16;margin-bottom:8px}
+.env .letter{position:absolute;left:14px;right:14px;top:14px;height:190px;background:#FBF5E6;color:#1E2A3B;padding:18px 16px;text-align:left;overflow:hidden;opacity:0;z-index:1;transition:transform .9s cubic-bezier(.2,.8,.2,1) .55s,height .9s ease .55s,opacity .2s ease .5s}
+.env .letter .cap{color:#33496A;margin-bottom:8px}
 .env .letter p{font-size:19px;font-weight:500;line-height:1.22}
 .env .letter p+p{font-size:15px;font-weight:400;margin-top:6px}
 .env .front{position:absolute;inset:0;z-index:2;background:linear-gradient(to top right,#CFB68A 50%,transparent 50.4%) left/50.2% 100% no-repeat,linear-gradient(to top left,#CFB68A 50%,transparent 50.4%) right/50.2% 100% no-repeat}

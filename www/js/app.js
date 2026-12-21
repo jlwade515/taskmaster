@@ -45,7 +45,7 @@ let sheet = null; // { kind:'task', id } | { kind:'more' } | { kind:'menu' }
 let toast = null; // { text, undo }
 
 const ICON = {
-  mark: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="rotate(0 12 13.5)"><rect x="11.2" y="2.9" width="1.6" height="1.8" fill="currentColor"/><rect x="9.8" y="1.3" width="4.4" height="1.6" fill="currentColor"/></g><g transform="rotate(-45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="currentColor"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="currentColor"/></g><g transform="rotate(45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="currentColor"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="currentColor"/></g><path transform="rotate(45 12 13.5)" fill="var(--accent)" d="M12 7.0L13.274 13.240A1.3 1.3 0 1 1 10.726 13.240Z"/></svg>',
+  mark: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="rotate(0 12 13.5)"><rect x="11.2" y="2.9" width="1.6" height="1.8" fill="currentColor"/><rect x="9.8" y="1.3" width="4.4" height="1.6" fill="currentColor"/></g><g transform="rotate(-45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="currentColor"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="currentColor"/></g><g transform="rotate(45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="var(--orange)"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="var(--orange)"/></g><path transform="rotate(45 12 13.5)" fill="var(--orange)" d="M12 7.0L13.274 13.240A1.3 1.3 0 1 1 10.726 13.240Z"/></svg>',
   back: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>',
   menu: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="2.2" fill="currentColor"/><rect x="2" y="9" width="16" height="2.2" fill="currentColor"/><rect x="2" y="14" width="16" height="2.2" fill="currentColor"/></svg>',
   eye: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
@@ -178,7 +178,7 @@ let lastTheme;
 const applyTheme = () => {
   const t = ui.theme === 'auto' ? (sysDark.matches ? 'dark' : 'light') : ui.theme;
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1C1511' : '#EADCBE');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1D1F22' : '#E9EBEE');
   if (t === lastTheme) return;
   lastTheme = t;
   // iOS status bar text: light on dark theme, dark on light theme.
