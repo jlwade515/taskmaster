@@ -3,7 +3,7 @@ import json, glob, sys
 src = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/yt'
 starts = {}
 rows = []
-for f in sorted(glob.glob(f'{src}/cbout_*.jsonl')) + sorted(glob.glob(f'{src}/qout_*.jsonl')) + sorted(glob.glob(f'{src}/uout*.jsonl')) + sorted(glob.glob(f'{src}/trout_*.jsonl')):
+for f in sorted(glob.glob(f'{src}/cbout_*.jsonl')) + sorted(glob.glob(f'{src}/qout_*.jsonl')) + sorted(glob.glob(f'{src}/uout*.jsonl')) + sorted(glob.glob(f'{src}/nrout_*.jsonl')) + sorted(glob.glob(f'{src}/trout_*.jsonl')):
     for l in open(f):
         if l.strip(): rows.append(json.loads(l))
 rows += json.load(open(f'{src}/good.json'))

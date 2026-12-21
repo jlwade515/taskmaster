@@ -152,3 +152,9 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 | Canada | 0 | 29 | 0 |
 
 Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
+
+## Round 9c (21 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Sweden / Norway start times | Done | Read from YouTube transcripts (English or local language); see counts in the reply |
+| Denmark | Not possible | The Danish uploads have no transcript or chapters (subtitles burned into the picture); they open at the episode start |
