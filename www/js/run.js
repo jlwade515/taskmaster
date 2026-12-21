@@ -41,7 +41,7 @@ function loadDetails() {
 // ---------- players: the same roster as Play setup ----------
 function whoHtml(r) {
   const ps = C.rosterPlayers();
-  return `<div class="blk"><div class="sec cap">Who is playing<button class="mini2" data-r="roster">+ ADD</button></div><div class="pl">${ps.map((p) => `<button class="pchip${r.off?.[p.id] ? ' off' : ''}" style="background:${p.color}" data-r="who" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>`;
+  return `<div class="blk"><div class="sec cap">Who is playing<button class="mini2" data-r="roster">+ ADD</button></div><div class="pl pgrid c${whoCols(ps.length)}">${whoRows(ps).map((row) => `<div class="prw">${row.map((p) => `<button class="pchip${r.off?.[p.id] ? ' off' : ''}" style="background:${p.color}" data-r="who" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('')}</div></div>`;
 }
 const playing = (r) => (r.players || C.rosterPlayers().filter((p) => !r.off?.[p.id]));
 export function rosterSheet() {
@@ -240,6 +240,15 @@ function runsHtml(t) {
   }).join('');
   return `<div class="body"><div class="blk"><div class="sec cap">#${t.no ?? ''} · ${esc(t.title || '')}</div>
     ${rows ? `<div class="hist">${rows}</div>` : '<p class="ptext muted">Not played yet. Tap YOUR TIME STARTS NOW to run it.</p>'}</div></div>`;
+}
+
+// Player cards fill the width: at most 4 across and 5 rows, with rows as even as possible.
+const whoCols = (n) => Math.min(4, Math.ceil(n / Math.ceil(Math.max(n, 1) / 4)));
+function whoRows(ps) {
+  const r = Math.max(1, Math.ceil(ps.length / 4)); const base = Math.floor(ps.length / r); const extra = ps.length % r;
+  const out = []; let i = 0;
+  for (let k = 0; k < r; k++) { const n = base + (k < extra ? 1 : 0); out.push(ps.slice(i, i + n)); i += n; }
+  return out;
 }
 
 // One run, read only: the same score screen as when it was scored.

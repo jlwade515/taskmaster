@@ -389,3 +389,7 @@ html,body{touch-action:manipulation}
 .types.tp{grid-template-columns:repeat(3,1fr)}.types.tp button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 .row .m .pcnt{margin-left:auto}
+.pl.pgrid{display:flex;flex-direction:column;gap:6px}
+.pl.pgrid .prw{display:flex;gap:6px}
+.pl.pgrid .pchip{flex:1 1 0;height:44px;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:41px;text-align:center}
+.pl.pgrid.c1 .pchip{font-size:16px}.pl.pgrid.c2 .pchip{font-size:15px}.pl.pgrid.c3 .pchip{font-size:14px}.pl.pgrid.c4 .pchip{font-size:12px;letter-spacing:.05em}
