@@ -125,3 +125,9 @@ Decided (override if needed): countdowns can't end early; quick runs are saved t
 | Bottom bar stuck mid-screen | Fixed | App now pins to the full screen, so the tab bar stays at the bottom when Safari's toolbar shrinks or grows |
 | Pull a sheet down to close | Done | Every sheet; a short pull springs back, a longer one closes |
 | Tests | 42 unit pass; all click-throughs pass, no console errors |
+
+## Round 8 (20 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Filter button (option B) | Done | Small 3-line icon at the screen edge; red circle badge with the number of filters on, hidden when none |
+| YouTube links | Not started | Data has a task clip for 667 tasks and a full episode for 1,670 (2,009 total); no start times |
