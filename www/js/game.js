@@ -10,6 +10,13 @@ export const MAX_PLAYERS = 20;
 export const OLD_COLORS = { '#2F6FDE': '#1F5FD1', '#C2387A': '#B5179E', '#2E8B57': '#2A9D3F', '#D9822B': '#F07613', '#7A4FC4': '#7B3FC4', '#1F8A9A': '#14898A', '#8A6A1C': '#8A5A2B', '#5A5A5A': '#8C8C8C' };
 // The next color in order that nobody has yet.
 export const nextColor = (used) => COLORS.find((c) => !used.includes(c)) || COLORS[used.length % COLORS.length];
+// Once: give the saved player setup the plain colors in order (red, blue, green, …). Past games keep theirs.
+export function orderSetupColors(state) {
+  if (state.colorsOrdered || !state.setup?.names) return false;
+  state.setup.names.forEach((p, i) => { p.color = COLORS[i % COLORS.length]; });
+  state.colorsOrdered = true;
+  return true;
+}
 // Swap old colors for the plain ones everywhere they were saved. Returns true if anything changed.
 export function recolor(state) {
   let changed = false;

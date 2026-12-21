@@ -56,3 +56,14 @@ test('quick runs and real timings are kept', async () => {
   const s2 = createStore({ local, prefs: null }); await s2.load();
   assert.equal(s2.state.runs.length, 1); assert.deepEqual(s2.state.times[2], [60, 90]);
 });
+
+test('saved setup gets plain colors in order, once', async () => {
+  const { orderSetupColors, COLORS } = await import('../www/js/game.js');
+  const st = { setup: { names: [{ name: 'A', color: '#8A5A2B' }, { name: 'B', color: '#8C8C8C' }] }, games: [{ players: [{ color: '#8A5A2B' }] }] };
+  assert.equal(orderSetupColors(st), true);
+  assert.deepEqual(st.setup.names.map((p) => p.color), [COLORS[0], COLORS[1]]);
+  assert.equal(st.games[0].players[0].color, '#8A5A2B');
+  st.setup.names[0].color = COLORS[5];
+  assert.equal(orderSetupColors(st), false);
+  assert.equal(st.setup.names[0].color, COLORS[5]);
+});

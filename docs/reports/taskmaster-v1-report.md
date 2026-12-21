@@ -189,3 +189,10 @@ Raw findings kept in data/videos/raw; corrections in trout_zfix.jsonl.
 | Stopwatch | Done | Top-right button and hand in bright orange #F07613, in the header, browser tab icon and home-screen icons (regenerated) |
 | Kept | — | Player colors; manila envelope and red wax seal in game play |
 | Tests | 44 unit pass; click-throughs at 402×874 and 375×667, light and dark; no console errors |
+
+## Round 11b (21 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Running screen helper text | Removed | Stopwatch and knock-out lines |
+| Who is playing | Done | Cards fill the width; up to 4 across and 5 rows; rows kept even (5 → 3+2, 7 → 4+3, 13 → 4+3+3+3); smaller text with more columns |
+| Saved player colors | Reset once | Your saved setup now runs red, blue, green, yellow, … in order; past games keep their colors |

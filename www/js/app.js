@@ -3,7 +3,7 @@ import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INF
 import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, dataListHtml, dataSheet, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
 import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, watchUrl, ICON_CAM, ICON_PEN, ICON_PLAY } from './run.js';
 import { lengthOf, setupOf, shownBrief, LEN_LABEL, SETUP_LABEL } from './timer.js';
-import { recolor } from './game.js';
+import { recolor, orderSetupColors } from './game.js';
 
 const store = createStore();
 const $app = document.getElementById('app');
@@ -365,7 +365,7 @@ initRun({ store, ui, saveUi, log, applyEdit, refilter: () => { tagIdx = null; re
 initViews({ store, icon: ICON, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
 
 await store.load();
-if (recolor(store.state)) store.save();
+if (recolor(store.state) | orderSetupColors(store.state)) store.save();
 custom = prepareCustom(store.state.custom);
 for (const t of custom) if (store.currentEdit(t.id)) applyEdit(t, store.currentEdit(t.id));
 try {
