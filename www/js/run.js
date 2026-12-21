@@ -86,14 +86,14 @@ function runHtml(r, t) {
       return `<div class="lane"><span class="nm" style="color:${p.color}">${esc(p.name)}</span><span class="lt" data-lane="${esc(p.id)}">${l.capped ? 'TIME' : l.s || done ? tenths(laneTime(l, now)) : '0:00.0'}</span><button class="lb${on ? ' stop' : done ? ' done' : ''}" data-r="lane" data-id="${esc(p.id)}">${on ? 'STOP' : done ? 'DONE' : 'START'}</button><span class="lp">${done ? (ap[p.id] ?? '–') : ''}</span></div>`;
     }).join('');
     const head = r.goal === 'fastest' ? 'fastest wins' : r.goal === 'longest' ? 'longest wins' : 'until done';
-    mid = `<div class="blk"><div class="sec cap">Stopwatch · ${head}${r.cap ? ` · stops at ${fmt(r.cap)}` : ''}</div><div class="lanes">${lanes}</div><p class="muted" style="margin:0 16px">${r.goal ? 'Points fill in from the times. Tap a number to change it.' : 'Each player taps START and STOP for their own go.'}</p></div>`;
+    mid = `<div class="blk"><div class="sec cap">Stopwatch · ${head}${r.cap ? ` · stops at ${fmt(r.cap)}` : ''}</div><div class="lanes">${lanes}</div></div>`;
   } else if (r.mode === 'elim') {
     const ps = playing(r); const left = ps.filter((p) => !r.outs.includes(p.id));
     const lanes = ps.map((p) => {
       const i = r.outs.indexOf(p.id); const win = left.length === 1 && left[0].id === p.id;
       return `<div class="lane"><span class="nm" style="color:${p.color}">${esc(p.name)}</span><span class="lt sm">${i >= 0 ? `OUT ${ord(i + 1)}` : win ? 'WINNER' : ''}</span><button class="lb${i >= 0 ? '' : win ? ' done' : ' stop'}" data-r="out" data-id="${esc(p.id)}">${i >= 0 ? 'UNDO' : win ? 'LAST' : 'OUT'}</button><span class="lp">${ap[p.id] ?? ''}</span></div>`;
     }).join('');
-    mid = `<div class="blk"><div class="sec cap">Knock-out · last one standing wins</div><div class="lanes">${lanes}</div><p class="muted" style="margin:0 16px">Tap OUT as players drop. The last one left wins.</p></div>`;
+    mid = `<div class="blk"><div class="sec cap">Knock-out · last one standing wins</div><div class="lanes">${lanes}</div></div>`;
   } else {
     mid = `<div class="clockbig"><div class="cap">No timer</div><div class="tbig small">—</div><div class="cap">${esc(r.why)}</div><button class="add2" data-r="addWatch">+ STOPWATCH</button></div>`;
   }
