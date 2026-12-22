@@ -290,6 +290,15 @@ function wireIndex() {
   if (!sc) { ix.innerHTML = ''; return; }
   ix.innerHTML = `<div class="ix">${sc.map((x) => `<span>${x.label}</span>`).join('')}</div>`;
   let cur = -1, on = false;
+  // Hidden until you scroll a good distance (about a screen and a half), then it sits over the list
+  // and fades again 1.5 s after the list stops, unless a finger is on it.
+  let travel = 0, lastTop = list.scrollTop, hideT = 0;
+  const hide = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (!on) { ix.classList.remove('show'); travel = 0; } }, 1500); };
+  list.onscroll = () => {
+    travel += Math.abs(list.scrollTop - lastTop); lastTop = list.scrollTop;
+    if (!ix.classList.contains('show') && travel > list.clientHeight * 1.5) ix.classList.add('show');
+    if (ix.classList.contains('show')) hide(); else { clearTimeout(hideT); hideT = setTimeout(() => { travel = 0; }, 800); }
+  };
   const go = (y) => {
     const r = ix.firstChild.getBoundingClientRect();
     const k = Math.max(0, Math.min(sc.length - 1, Math.floor(((y - r.top) / r.height) * sc.length)));
@@ -298,9 +307,9 @@ function wireIndex() {
     const h = list.querySelector(`.shd[data-sec="${sc[k].start}"]`) || list.querySelector(`.row[data-open="${shown[sc[k].start].id}"]`);
     if (h) list.scrollTop = h.offsetTop - list.offsetTop;
   };
-  ix.onpointerdown = (e) => { e.preventDefault(); ix.setPointerCapture(e.pointerId); on = true; cur = -1; go(e.clientY); };
+  ix.onpointerdown = (e) => { if (!ix.classList.contains('show')) return; e.preventDefault(); clearTimeout(hideT); ix.setPointerCapture(e.pointerId); on = true; cur = -1; go(e.clientY); };
   ix.onpointermove = (e) => { if (on) { e.preventDefault(); go(e.clientY); } };
-  ix.onpointerup = ix.onpointercancel = () => { on = false; };
+  ix.onpointerup = ix.onpointercancel = () => { on = false; hide(); };
 }
 
 // Rows render in pages of 60 as you scroll, so 4,000+ tasks stay fast.

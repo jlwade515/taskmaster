@@ -239,3 +239,9 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | Search by task number | Done | 3391 or #3391 finds that task, whatever the filters |
 | Number index (like iPhone Contacts) | Done | Numbers down the right edge (1, 200 … 4400), always there. Tap or slide to jump straight to a block, with a haptic tick per block on iOS 18+. Sticky block headers (#2800). Hidden during word searches; with filters, an empty block goes to the next one with tasks |
 | Tests | 46 unit pass; click-throughs pass at 402×874 and 375×667, light and dark; no console errors |
+
+## Round 15b (22 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Number index | Changed | Hidden until you scroll about a screen and a half, then it sits over the list on a solid panel; fades 1.5 s after the list stops or your finger lifts. Rows use the full width again |
+| Tests | Click-throughs pass at 402×874 and 375×667, light and dark; no console errors |
