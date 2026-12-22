@@ -222,3 +222,13 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | Letter text | Done | Info in the same boxes as the start screen (#, show, types). All task text one size and weight. Small black fork and knife at the bottom center |
 | Long tasks | Done | The letter grows to fit the text; type shrinks to 14 px if needed. If it still won't fit, the opened letter becomes one sheet that scrolls |
 | Tests | 45 unit pass; click-throughs pass at 402×874 and 375×667, light and dark; no console errors |
+
+## Round 14 (22 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Your tasks (before Lock & Start) | Done | Rows look and work exactly like the Library. Tap one: the same popup with every button; YOUR TIME STARTS NOW becomes KEEP and SWAP (swap replaces that slot only). WATCH shows when the task has a video |
+| Task screen | Done | Line between the scrolling text and the timer. Tap the task card for the same popup as the Library; its YOUR TIME STARTS NOW closes it |
+| Task text | Done | One size and weight everywhere (no bigger or bolder first line) |
+| Edits during a game | Done | Saved to that game only; the Library keeps the original. Edit sheet says EDITING FOR THIS GAME ONLY; the card shows EDITED. In a game the sheet has text and time limit only |
+| Letter area | Done | Same 72 px grid with drifting silver clouds as the opening screen, light and dark |
+| Tests | 45 unit pass; all click-throughs pass at 402×874 and 375×667, light and dark; no console errors |

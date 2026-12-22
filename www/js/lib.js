@@ -21,6 +21,16 @@ export function applyEdit(t, snap) {
   if (snap?.need) t.need = snap.need;
   return t;
 }
+// A game's own wording for a task: a copy with the game's edit laid over it; the Library keeps the original.
+export function withGameEdit(t, e) {
+  if (!t || !e) return t;
+  const c = Object.assign(Object.create(Object.getPrototypeOf(t)), t);
+  c.brief = [{ text: e.brief }];
+  c.first = e.brief.join(' ').replace(/\s*\n\s*/g, ' ').replace(/\s*your time starts now\.?\s*$/i, '');
+  c.edit = { ...(t.edit || {}), secs: e.secs };
+  c.gameEdit = true;
+  return c;
+}
 export const paras = (text) => text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
 
 export function prepare(data) {

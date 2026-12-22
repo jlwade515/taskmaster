@@ -20,6 +20,7 @@ export function fitLetter() {
   if (!fit) wrap.style.setProperty('--p', Math.max(110, Math.floor(room / 2.8)) + 'px');
   if (lt.classList.contains('open')) { lt.classList.add('done'); if (!fit) lt.classList.add('flat-on'); }
   prep(lt);
+  if (window.TX && !document.querySelector('.env-wrap > .tx')) window.TX.mount(wrap, { grid: 72 });
 }
 
 const DPR = 2, W = 220, OFF = 16, S = 66, R = 9;

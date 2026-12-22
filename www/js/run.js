@@ -198,11 +198,11 @@ function editTextSheet() {
   const d = C.ui.textEdit; const t = d && C.findTask(d.id);
   if (!t) return '';
   const chips = (key, map) => Object.entries(map).map(([k, l]) => `<button class="${d[key] === k ? 'on' : ''}" data-r="etPick" data-f="${key}" data-k="${k}">${l}</button>`).join('');
-  return `<div class="dim" data-r="etCancel"></div><div class="sheet"><div class="grab"></div><div class="sec cap">Edit task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>
+  return `<div class="dim" data-r="etCancel"></div><div class="sheet"><div class="grab"></div>${d.game ? '<div class="gonly">EDITING FOR THIS GAME ONLY<span>The Library keeps the original</span></div>' : ''}<div class="sec cap">Edit task${t.no ? ` #${t.no}` : ''} · a blank line starts a new paragraph</div>
     <textarea class="field ed" style="height:170px;margin:10px 0 0;width:100%" data-he="text">${esc(d.text)}</textarea>
     <div class="sec cap" style="margin-top:14px">Time limit · m:ss · blank = none</div><div class="trow"><input class="field ed tin" data-he="secs" value="${esc(d.secs)}" placeholder="none" inputmode="numeric" autocomplete="off"><span class="muted">The countdown, or where a stopwatch stops</span></div>
-    <div class="sec cap" style="margin-top:14px">Length of one go</div><div class="types g0">${chips('len', { u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' })}</div>
-    <div class="sec cap" style="margin-top:14px">Setup</div><div class="types g0">${chips('setup', { none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' })}</div>
+    ${d.game ? '' : `<div class="sec cap" style="margin-top:14px">Length of one go</div><div class="types g0">${chips('len', { u2: 'UNDER 2M', '2-10': '2–10M', '10-30': '10–30M', '30+': '30M+' })}</div>
+    <div class="sec cap" style="margin-top:14px">Setup</div><div class="types g0">${chips('setup', { none: 'NOTHING', household: 'HOUSEHOLD', props: 'PROPS', space: 'BIG SPACE' })}</div>`}
     ${msg ? `<div class="msg" style="margin-top:10px">${esc(msg)}</div>` : ''}
     <div class="two" style="margin-top:14px"><button class="btn-line" data-r="etCancel">CANCEL</button><button class="btn-fill" data-r="etSave">SAVE</button></div></div>`;
 }
@@ -522,17 +522,22 @@ export async function handleRun(el) {
       C.applyEdit(t, snap); C.refilter(); C.ui.confirm = null; C.ui.revertTo = null; (C.ui.checks ||= {})[t.id] = {}; C.log('edit-revert', `${t.id}:${i}`); break;
     }
     case 'editText': {
-      const t = C.findTask(C.parseId(el.dataset.id)); const tm = timerFor(t);
-      C.ui.textEdit = { id: t.id, text: t.brief.flatMap((b) => b.text).join('\n\n'), secs: tm.secs && tm.mode !== 'none' ? fmt(tm.secs) : '', len: lengthOf(t, C.store.avgTime(t.id)).bucket, setup: setupOf(t).level, lenSet: !!t.edit?.len };
+      const g = el.dataset.game ? C.store.state.current : null; const base = C.findTask(C.parseId(el.dataset.id));
+      const t = g ? C.withGameEdit(base, g.edits?.[base.id]) : base; const tm = timerFor(t);
+      C.ui.textEdit = { game: !!g, id: t.id, text: t.brief.flatMap((b) => b.text).join('\n\n'), secs: tm.secs && tm.mode !== 'none' ? fmt(tm.secs) : '', len: lengthOf(t, C.store.avgTime(t.id)).bucket, setup: setupOf(t).level, lenSet: !!t.edit?.len };
       C.ui.sheetV = 'editText'; C.closeSheet(); break;
     }
     case 'etPick': { const d = C.ui.textEdit; const f = el.dataset.f; d[f] = d[f] === el.dataset.k ? null : el.dataset.k; if (f === 'len') d.lenSet = true; break; }
-    case 'etCancel': { const id = C.ui.textEdit?.id; C.ui.textEdit = null; C.ui.sheetV = null; if (id != null) C.openTask(id); break; }
+    case 'etCancel': { const id = C.ui.textEdit?.id, gm = C.ui.textEdit?.game; C.ui.textEdit = null; C.ui.sheetV = null; if (id != null) C.openTask(id, gm); break; }
     case 'etSave': {
       const d = C.ui.textEdit; const t = C.findTask(d.id); const brief = paras(d.text);
       if (!brief.length) { msg = 'The task needs some text'; break; }
       const secs = d.secs.trim() === '' ? null : toSecs(d.secs);
       if (secs === undefined || (d.secs.trim() !== '' && !secs)) { msg = 'Time limit looks like 1:00'; break; }
+      if (d.game) {
+        const g = C.store.state.current; (g.edits ||= {})[t.id] = { brief, secs }; C.store.save(); C.log('edit-game', t.id);
+        C.ui.textEdit = null; C.ui.sheetV = null; C.openTask(t.id, true); break;
+      }
       if (!details) { try { details = await (await fetch('data/details.json')).json(); } catch { details = {}; } }
       const cur = shownHost(t);
       saveEdit(t, { ...cur, brief, secs, setup: d.setup, len: d.lenSet ? d.len : cur.len });

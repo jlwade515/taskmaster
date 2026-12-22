@@ -2,6 +2,7 @@
 import { esc, label, chipsFor } from './lib.js';
 import { ICON_CAM } from './run.js';
 import { SEAL_SVG, MARK_FK, peel } from './seal.js';
+import { withGameEdit } from './lib.js';
 import { COLORS, PALETTE, MAX_PLAYERS, nextColor, resolveTeams, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
 
 let C; // context from app.js: { store, db, ui, saveUi, log, render, customTasks, findTask }
@@ -63,15 +64,15 @@ function setupHtml() {
 
 function previewHtml() {
   const ids = C.ui.preview || [];
-  return `<div class="body"><div class="blk"><div class="sec cap" style="justify-content:flex-start">Your ${ids.length} tasks · tap one to swap<button class="sw2" data-v="shuffle" style="margin-left:auto;background:none;border:0;font:500 11px Archivo;letter-spacing:.12em;color:var(--accent)">⟳ SHUFFLE</button></div>
-    <div class="picks">${ids.map((id, i) => { const t = C.findTask(id); return `<button data-v="swap" data-i="${i}"><span class="k">${i + 1}</span><span class="x">${esc(t?.first || '')}</span><span class="sw2">${esc(t?.where || 'MINE')}</span></button>`; }).join('')}</div></div></div>
+  return `<div class="body"><div class="blk"><div class="sec cap" style="justify-content:flex-start">Your ${ids.length} tasks · tap one to open<button class="sw2" data-v="shuffle" style="margin-left:auto;background:none;border:0;font:500 11px Archivo;letter-spacing:.12em;color:var(--accent)">⟳ SHUFFLE</button></div>
+    <div class="plist">${ids.map((id) => { const t = C.findTask(id); return t ? C.rowHtml(t) : ''; }).join('')}</div></div></div>
     <div class="act"><div class="msg">${esc(msg)}</div><button class="btn" data-v="lock">LOCK &amp; START</button></div>`;
 }
 
 // ---------- game ----------
 const game = () => S().current;
 const saveGame = (g) => C.store.put('current', g);
-const curTask = (g = game()) => C.findTask(g.phase.startsWith('tb') ? g.tiebreak.taskId : g.taskIds[g.cur]);
+const curTask = (g = game()) => { const id = g.phase.startsWith('tb') ? g.tiebreak.taskId : g.taskIds[g.cur]; return withGameEdit(C.findTask(id), g.edits?.[id]); };
 const result = (g = game()) => (g.results[g.cur] ||= {});
 
 function othersHtml(g) {
@@ -109,8 +110,8 @@ function taskHtml(g) {
   const r = result(g);
   const secretHidden = g.settings.secret && !C.ui.reveal;
   const last = g.cur === g.taskIds.length - 1;
-  return `${othersHtml(g)}<div class="card"><div class="m" style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip show">${esc(t.where || 'MINE')}</span>${chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${r.teams ? '<span class="chip used">TEAMS</span>' : ''}</div>
-    <div class="txt">${secretHidden ? '<p>Secret task</p><p>Everyone has read it. <button data-v="reveal" style="background:none;border:0;color:var(--accent);font:500 15px Archivo;text-decoration:underline">Show it</button></p>' : briefHtml(t)}</div>
+  return `${othersHtml(g)}<div class="card"><div class="ctap"${secretHidden ? '' : ` data-open="${t.id}"`}><div class="m" style="display:flex;gap:5px;flex-wrap:wrap">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || 'MINE')}</span>${chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${r.teams ? '<span class="chip used">TEAMS</span>' : ''}${t.gameEdit ? '<span class="chip used">EDITED</span>' : ''}</div>
+    <div class="txt">${secretHidden ? '<p>Secret task</p><p>Everyone has read it. <button data-v="reveal" style="background:none;border:0;color:var(--accent);font:500 15px Archivo;text-decoration:underline">Show it</button></p>' : briefHtml(t)}</div></div>
     <div class="timer">${judge ? `<div class="cap" style="flex:1">${esc(nameOf(judge))} judges</div>` : ''}<button class="clock${timer.run ? ' run' : ''}" id="clock" data-v="clock">${fmtClock(timer.left)}</button><div class="tp">${[1, 2, 5, 10].map((m) => `<button class="${timer.len === m * 60 ? 'on' : ''}" data-v="preset" data-n="${m}">${m}M</button>`).join('')}</div></div></div>
     ${pointsHtml(g)}
     <div class="act"><div class="msg">${esc(msg)}</div><button class="btn${isScored(g, g.cur, r) ? '' : ' dis'}" data-v="next">${last ? 'FINISH' : 'NEXT TASK'}</button></div>`;
@@ -390,7 +391,7 @@ export function handle(el, e) {
       break;
     }
     case 'shuffle': C.ui.preview = pickTasks(candidates(), C.ui.preview.length); break;
-    case 'swap': { const before = C.ui.preview; C.ui.preview = swapTask(before, Number(el.dataset.i), candidates()); if (before === C.ui.preview) msg = 'No other tasks match'; break; }
+    case 'swap': { C.closeSheet(); const before = C.ui.preview; C.ui.preview = swapTask(before, Number(el.dataset.i), candidates()); if (before === C.ui.preview) msg = 'No other tasks match'; break; }
     case 'lock': {
       const s = setup();
       const players = playersFromNames(s.names);

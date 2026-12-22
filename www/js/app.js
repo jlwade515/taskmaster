@@ -1,5 +1,5 @@
 import { createStore } from './store.js';
-import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel, applyEdit } from './lib.js';
+import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel, applyEdit, withGameEdit } from './lib.js';
 import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, dataListHtml, dataSheet, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
 import { fitLetter } from './seal.js';
 import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, watchUrl, ICON_CAM, ICON_PEN, ICON_PLAY } from './run.js';
@@ -106,13 +106,13 @@ function taskSheet(t) {
   const nMedia = (store.state.media || []).filter((m) => m.taskId === t.id).length;
   const open = ui.tagsOpen === t.id;
   return `<div class="dim" data-act="close"></div><div class="sheet" role="dialog" aria-label="Task"><div class="grab"></div>
-    <div class="shead"><div class="m">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || t.showName || 'MINE')}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${t.edit ? '<span class="chip used">EDITED</span>' : ''}</div>
-      <div class="sicons"><button class="sic" data-r="editText" data-id="${t.id}" aria-label="Edit task text">${ICON_PEN}</button>${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
+    <div class="shead"><div class="m">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || t.showName || 'MINE')}</span>${types.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${t.gameEdit || t.edit ? '<span class="chip used">EDITED</span>' : ''}</div>
+      <div class="sicons"><button class="sic" data-r="editText" data-id="${t.id}"${sheet?.inGame ? ' data-game="1"' : ''} aria-label="Edit task text">${ICON_PEN}</button>${hid ? '' : `<button class="sic${fav ? ' on' : ''}" data-act="fav" data-id="${t.id}" aria-label="${fav ? 'Unfavorite' : 'Favorite'}">${fav ? '★' : '☆'}</button>`}<button class="sic${hid ? ' on' : ''}" data-act="${hid ? 'unhide' : 'hide'}" data-id="${t.id}" aria-label="${hid ? 'Show again' : 'Hide'}">${hid ? ICON.eyeOff : ICON.eye}</button></div></div>
     ${brief}
     <div class="facts"><div><div class="cap">Length</div><div class="v">${esc(len.text)}</div></div><div><div class="cap">Setup</div><div class="v">${esc(su.text)}</div></div><div><div class="cap">Played</div>${played ? `<button class="v plink" data-r="runs" data-id="${t.id}">${played}× ›</button>` : '<div class="v">Never</div>'}</div></div>
     <div class="row2${t.video ? ' r4' : ''}"><button class="pill" data-r="host" data-id="${t.id}">HOST SETUP</button><button class="pill${open ? ' on' : ''}" data-act="tagsToggle" data-id="${t.id}">${open ? '− TAGS' : '+ TAGS'}</button><button class="pill" data-r="hist" data-id="${t.id}">${ICON_CAM} MEDIA${nMedia ? ` ${nMedia}` : ''}</button>${t.video ? `<a class="pill" href="${esc(watchUrl(t))}" target="_blank" rel="noopener" data-watch="${t.id}">${ICON_PLAY} WATCH</a>` : ''}</div>
     ${open ? `<div class="stags">${t.tags.length ? t.tags.map((g) => `<button data-tagjump="${esc(g)}">${esc(tagLabel(g))}</button>`).join('') : '<span class="muted">No tags</span>'}</div>` : ''}
-    ${t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
+    ${sheet?.slot >= 0 ? `<div class="keep2"><button class="go" data-act="close">KEEP</button><button class="go alt" data-v="swap" data-i="${sheet.slot}">SWAP</button></div>` : sheet?.inGame ? `<button class="go" data-act="close">YOUR TIME <b>STARTS</b> NOW</button>` : t.brief.length && !t.briefUnknown ? `<button class="go" data-act="go" data-id="${t.id}">YOUR TIME <b>STARTS</b> NOW</button>` : ''}
     ${t.custom ? `<div class="two" style="margin-top:8px"><button class="btn-red" data-v="deleteCustom" data-id="${t.id}">DELETE MY TASK</button></div>` : ''}</div>`;
 }
 
@@ -204,7 +204,7 @@ function render() {
   const inGame = ui.tab === 'play' && store.state.current && !ui.playView;
   const back = vw ? (viewBack(vw) && 'viewBack') : ui.editor ? 'cancelEditor' : inGame ? 'toSetup' : ui.tab === 'play' && ui.playView === 'preview' ? 'toSetupPick' : null;
   const title = vw ? viewTitle(vw) : ui.editor ? 'New task' : ui.tab === 'library' ? 'Your Time Starts Now' : ui.tab === 'play' ? playTitle() : 'Data';
-  const t = sheet?.kind === 'task' ? findTask(sheet.id) : null;
+  const t = sheet?.kind === 'task' ? (sheet.inGame ? withGameEdit(findTask(sheet.id), store.state.current?.edits?.[sheet.id]) : findTask(sheet.id)) : null;
   $app.innerHTML = `
     <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : `<span class="mk">${ICON.mark}</span>`}<span class="t">${esc(title)}</span>${vw?.kind === 'host' && !ui.hostEdit ? `<button class="ic" data-r="hostEdit" aria-label="Edit host setup">${ICON_PEN}</button>` : ''}${ui.tab === 'library' && !ui.editor && !vw ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
     <main class="main">${main}</main>
@@ -317,7 +317,7 @@ $app.addEventListener('click', async (e) => {
       return;
     }
     default:
-      if (el.dataset.open) { sheet = { kind: 'task', id: /^c/.test(el.dataset.open) ? el.dataset.open : Number(el.dataset.open) }; log('open', el.dataset.open); render(); }
+      if (el.dataset.open) { const oid = /^c/.test(el.dataset.open) ? el.dataset.open : Number(el.dataset.open); const slot = ui.tab === 'play' && ui.preview && !store.state.current ? ui.preview.findIndex((x) => x === oid) : -1; const inGame = ui.tab === 'play' && !!store.state.current && !ui.playView && !ui.preview; sheet = { kind: 'task', id: oid, slot, inGame }; log('open', el.dataset.open); render(); }
   }
 });
 
@@ -363,8 +363,8 @@ function playTagToggle(g, add) {
   store.put('setup', st); log('play-tag', `${g}:${t[g] || 'off'}`);
 }
 function afterCustomChange() { custom = prepareCustom(store.state.custom); for (const t of custom) if (store.currentEdit(t.id)) applyEdit(t, store.currentEdit(t.id)); tagIdx = null; refilter(); }
-initRun({ store, ui, saveUi, log, applyEdit, refilter: () => { tagIdx = null; refilter(); }, render: () => render(), findTask, openTask: (id) => { sheet = { kind: 'task', id }; }, closeSheet: () => { sheet = null; }, setToast: (text) => { toast = { text }; }, parseId: (x) => (/^c/.test(x) ? x : Number(x)), rosterHtml: () => rosterHtml(), rosterPlayers: () => rosterPlayers() });
-initViews({ store, icon: ICON, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, tagPicker: (sel) => tagPicker('play', sel) });
+initRun({ withGameEdit, store, ui, saveUi, log, applyEdit, refilter: () => { tagIdx = null; refilter(); }, render: () => render(), findTask, openTask: (id, inGame) => { sheet = { kind: 'task', id, inGame: !!inGame }; }, closeSheet: () => { sheet = null; }, setToast: (text) => { toast = { text }; }, parseId: (x) => (/^c/.test(x) ? x : Number(x)), rosterHtml: () => rosterHtml(), rosterPlayers: () => rosterPlayers() });
+initViews({ store, icon: ICON, get db() { return db; }, ui, saveUi, log, render: () => render(), customTasks: () => custom, findTask, afterCustomChange, closeSheet: () => { sheet = null; }, rowHtml: (t) => rowHtml(t), tagPicker: (sel) => tagPicker('play', sel) });
 
 await store.load();
 if (recolor(store.state) | orderSetupColors(store.state)) store.save();
