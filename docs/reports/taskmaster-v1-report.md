@@ -212,3 +212,13 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | App icon | Done | Navy background, off-white stopwatch, orange button and hand. The light gray icon nearly vanished on dark Home Screens. Re-add the app to the Home Screen to pick it up |
 | Texture on buttons | Dropped | Your call |
 | Envelope | Mockup out | Options A–D: https://claude.ai/artifact/4dRwM7f6GTzejYLzisGmcz |
+
+## Round 13 (22 Dec) — folded letter and wax seal. Mockup: https://claude.ai/artifact/NcJc7h3QMM1QR4EeG5k1h7
+| Item | State | Notes |
+|---|---|---|
+| Envelope | Replaced | Letter folded in thirds, like the show: silver outside, pale silver inside. Top flap comes 80% of the way down, with a soft shadow at its edge |
+| Wax seal | Done | Small, smooth navy circle, sitting half over the flap's edge, with the stopwatch pressed in darker navy. Tap: it sticks for a moment, then the top-left edge lifts and rolls back over itself and it peels off to the bottom right. No mark left behind |
+| Opening | Done | Top flap unfolds up, then the bottom third unfolds down. Fold lines are faint creases |
+| Letter text | Done | Info in the same boxes as the start screen (#, show, types). All task text one size and weight. Small black fork and knife at the bottom center |
+| Long tasks | Done | The letter grows to fit the text; type shrinks to 14 px if needed. If it still won't fit, the opened letter becomes one sheet that scrolls |
+| Tests | 45 unit pass; click-throughs pass at 402×874 and 375×667, light and dark; no console errors |

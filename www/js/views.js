@@ -1,6 +1,7 @@
 // Play, Data and custom-task screens. app.js owns the shell and the Library.
 import { esc, label, chipsFor } from './lib.js';
 import { ICON_CAM } from './run.js';
+import { SEAL_SVG, MARK_FK, peel } from './seal.js';
 import { COLORS, PALETTE, MAX_PLAYERS, nextColor, resolveTeams, DEFAULT_SETTINGS, playersFromNames, shuffle, pool, pickTasks, swapTask, judgeFor, totals, scorers, isScored, ranking, leaders, tiebreakPool, defaultTeams } from './game.js';
 
 let C; // context from app.js: { store, db, ui, saveUi, log, render, customTasks, findTask }
@@ -10,7 +11,6 @@ const S = () => C.store.state;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const nameOf = (pid) => S().current?.players.find((p) => p.id === pid)?.name || 'Player';
 const colorOf = (pid, game) => (game || S().current)?.players.find((p) => p.id === pid)?.color || 'var(--ink2)';
-const ICON_SEAL = '<svg class="seal" viewBox="0 0 62 62" aria-hidden="true"><path d="M31 2l6 4 7-1 4 6 7 3-1 7 4 6-4 6 1 7-7 3-4 6-7-1-6 4-6-4-7 1-4-6-7-3 1-7-4-6 4-6-1-7 7-3 4-6 7 1z" fill="#A61E16"/><circle cx="31" cy="31" r="21" fill="none" stroke="#7E140E" stroke-width="1.5"/><g transform="translate(16.6 14.8) scale(1.2)"><circle cx="12" cy="13.5" r="8.2" fill="none" stroke="#7E140E" stroke-width="1.6"/><g transform="rotate(0 12 13.5)"><rect x="11.2" y="2.9" width="1.6" height="1.8" fill="#7E140E"/><rect x="9.8" y="1.3" width="4.4" height="1.6" fill="#7E140E"/></g><g transform="rotate(-45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="#7E140E"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="#7E140E"/></g><g transform="rotate(45 12 13.5)"><rect x="11.2" y="3.5" width="1.6" height="1.2" fill="#7E140E"/><rect x="10.3" y="2.2" width="3.4" height="1.3" fill="#7E140E"/></g><path transform="rotate(45 12 13.5)" fill="#7E140E" d="M12 7.0L13.274 13.240A1.3 1.3 0 1 1 10.726 13.240Z"/></g></svg>';
 const sw = (key, text, on) => `<button class="sw" data-v="toggle" data-k="${key}">${esc(text)}<span class="tog${on ? ' on' : ''}"></span></button>`;
 const INFO = {
   home: 'Only tasks the source marks as possible at home.',
@@ -85,8 +85,10 @@ function briefHtml(t) {
 }
 
 function envelopeHtml(g, t, btn) {
-  const chips = [t.where || 'MINE', ...chipsFor(t)].join(' · ');
-  return `${othersHtml(g)}<div class="env-wrap"><button class="env${C.ui.envOpen ? ' open' : ''}" id="env" data-v="openEnv" aria-label="Open the envelope"><div class="back"></div><div class="letter"><div class="cap">${esc(chips)}</div>${briefHtml(t)}</div><div class="front"></div><div class="flap"></div>${ICON_SEAL}</button><div class="hint cap">${C.ui.envOpen ? '' : 'TAP THE SEAL'}</div></div>
+  const chips = `<div class="lchips">${t.no ? `<span class="chip num">#${t.no}</span>` : ''}<span class="chip show">${esc(t.where || 'MINE')}</span>${chipsFor(t).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>`;
+  const slice = (k) => `<div class="slice s${k}"><div class="txt">${chips}${briefHtml(t)}</div>${MARK_FK}</div>`;
+  const panel = (k) => `<div class="pn p${k}"><div class="in">${slice(k)}</div><div class="out"></div></div>`;
+  return `${othersHtml(g)}<div class="env-wrap"><div class="ltr${C.ui.envOpen ? ' open done' : ''}" id="env" data-v="openEnv" role="button" tabindex="0" aria-label="Open the letter"><i class="edge"></i><canvas class="curl"></canvas>${panel(0)}${panel(1)}${panel(2)}${SEAL_SVG}<div class="flat"><div class="txt">${chips}${briefHtml(t)}</div>${MARK_FK}</div></div><div class="hint cap">${C.ui.envOpen ? '' : 'TAP THE SEAL'}</div></div>
     <div class="act"><div class="msg">${esc(msg)}</div><button class="btn${C.ui.envOpen ? '' : ' dis'}" data-v="${btn[0]}">${btn[1]}</button></div>`;
 }
 
@@ -398,7 +400,7 @@ export function handle(el, e) {
     }
     case 'resume': C.ui.playView = null; break;
     // game
-    case 'openEnv': if (!C.ui.envOpen) { C.ui.envOpen = true; C.log('envelope', g.cur); el.classList.add('open'); const h = document.querySelector('.hint'); if (h) h.textContent = ''; msg = ''; const m = document.querySelector('.act .msg'); if (m) m.textContent = ''; setTimeout(() => { const b = document.querySelector('.act .btn'); b?.classList.remove('dis'); }, 1400); return true; } return true;
+    case 'openEnv': if (!C.ui.envOpen) { C.ui.envOpen = true; C.log('envelope', g.cur); el.classList.add('open'); peel(el); const h = document.querySelector('.hint'); if (h) h.textContent = ''; msg = ''; const m = document.querySelector('.act .msg'); if (m) m.textContent = ''; setTimeout(() => { const b = document.querySelector('.act .btn'); b?.classList.remove('dis'); if (el.parentElement?.classList.contains('long')) el.classList.add('flat-on'); }, 2700); return true; } return true;
     case 'start': if (!C.ui.envOpen) { msg = 'Tap the seal first'; break; } g.phase = 'task'; saveGame(g); break;
     case 'secretShow': C.ui.secretShow = true; C.ui.envOpen = false; break;
     case 'secretNext': {

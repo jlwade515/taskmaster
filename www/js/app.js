@@ -1,6 +1,7 @@
 import { createStore } from './store.js';
 import { prepare, prepareCustom, filterTasks, chipsFor, fmtDate, esc, label, INFO_FORMAT, INFO_TYPE, TYPE_SHORT, tagIndex, findTags, tagLabel, applyEdit } from './lib.js';
 import { initViews, playHtml, playTitle, playersSheet, tagsSheet, infoSheet, confirmHtml, editorHtml, dataHtml, dataListHtml, dataSheet, handle, handleSubmit, handleNameInput, rosterHtml, rosterPlayers } from './views.js';
+import { fitLetter } from './seal.js';
 import { initRun, viewOn, viewTitle, viewBack, viewHtml, viewSheets, afterRender, handleRun, startRun, runInput, watchUrl, ICON_CAM, ICON_PEN, ICON_PLAY } from './run.js';
 import { lengthOf, setupOf, shownBrief, LEN_LABEL, SETUP_LABEL } from './timer.js';
 import { recolor, orderSetupColors } from './game.js';
@@ -217,6 +218,7 @@ function render() {
   if (focus) { const f = focus.id ? document.getElementById(focus.id) : document.querySelector(`[data-name="${focus.name}"]`); if (f) { f.focus({ preventScroll: true }); try { if (focus.start != null) f.setSelectionRange(focus.start, focus.end); } catch {} } }
   watchSentinel();
   afterRender();
+  fitLetter();
   // A note with nothing to undo fades by itself.
   clearTimeout(toastT);
   if (toast && !toast.undo) { const mine = toast; toastT = setTimeout(() => { if (toast === mine) { toast = null; document.querySelector('.toast')?.remove(); } }, 2600); }
