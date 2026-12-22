@@ -245,3 +245,12 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 |---|---|---|
 | Number index | Changed | Hidden until you scroll about a screen and a half, then it sits over the list on a solid panel; fades 1.5 s after the list stops or your finger lifts. Rows use the full width again |
 | Tests | Click-throughs pass at 402×874 and 375×667, light and dark; no console errors |
+
+## Round 15c (22 Dec) — number index fixes
+| Item | State | Notes |
+|---|---|---|
+| Sliding back up | Fixed | Jumps measured from the block's first task (stuck headers gave the wrong spot) |
+| Jitter | Fixed | A finger on the index stops the list's glide first |
+| Slow jumps | Fixed | The rest of the list loads in the background once the index shows |
+| Opening a task with the whole list loaded | Fixed | Redraws keep the loaded rows in place (about 5× faster) |
+| Tests | Touch-drag down and back up lands on every block; all click-throughs pass; no console errors. Glide fix needs a real iPhone to confirm |

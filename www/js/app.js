@@ -91,7 +91,7 @@ function libraryHtml() {
   const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn" data-act="filters" aria-label="Filters${nOn ? `, ${nOn} on` : ''}">${ICON.filter}${nOn ? `<span class="bdg">${nOn}</span>` : ''}</button></div></div>
-    <div class="lwrap"><div class="sidx" id="sidx" aria-label="Jump to task number"></div><div class="list" id="list">${rowsHtml(0, limit)}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div></div>`;
+    <div class="lwrap"><div class="sidx" id="sidx" aria-label="Jump to task number"></div><div class="list" id="list">${keepList ? '' : `${rowsHtml(0, limit)}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}`}</div></div>`;
 }
 
 function taskSheet(t) {
@@ -191,6 +191,26 @@ sysDark.addEventListener?.('change', applyTheme);
 // and the field you were typing in keeps focus.
 const SCROLLERS = ['.list', '.body', '.dscroll', '.sheet'];
 let renderedTab = null;
+// The Library list can hold thousands of rows; a redraw that keeps the same list (opening a task, a toast)
+// reuses the rows already on screen instead of rebuilding them.
+let keepList = null, listFor = null;
+// Swap in everything new except the Library rows, which stay where they are (no detach, no relayout).
+function patchKeepingList(html) {
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const nm = tpl.content.querySelector('main.main'), om = $app.querySelector('main.main'), olw = om.querySelector('.lwrap');
+  for (const c of [...om.children]) if (c !== olw) c.remove();
+  let after = false;
+  for (const c of [...nm.children]) {
+    if (c.classList.contains('lwrap')) { olw.querySelector('#sidx')?.replaceWith(c.querySelector('#sidx')); after = true; continue; }
+    if (after) om.append(c); else olw.before(c);
+  }
+  for (const c of [...$app.children]) if (c !== om) c.remove();
+  after = false;
+  for (const c of [...tpl.content.children]) {
+    if (c.matches('main.main')) { after = true; continue; }
+    if (after) $app.append(c); else om.before(c);
+  }
+}
 function render() {
   if (renderedTab) for (const sel of SCROLLERS) { const n = $app.querySelector(sel); if (n) ui.scroll[`${renderedTab}|${sel}`] = n.scrollTop; }
   // A new screen (not the same one redrawn) starts at the top.
@@ -200,18 +220,23 @@ function render() {
   saveUi();
   applyTheme();
   const vw = !ui.editor && viewOn();
+  const old = document.getElementById('list');
+  keepList = !vw && !ui.editor && ui.tab === 'library' && renderedTab === 'library' && old && listFor === shown ? old : null;
+  if (!keepList && ui.tab === 'library') listFor = shown;
   const main = vw ? viewHtml(vw) : ui.editor ? editorHtml() : ui.tab === 'library' ? libraryHtml() : ui.tab === 'play' ? playHtml() : dataHtml();
   const inGame = ui.tab === 'play' && store.state.current && !ui.playView;
   const back = vw ? (viewBack(vw) && 'viewBack') : ui.editor ? 'cancelEditor' : inGame ? 'toSetup' : ui.tab === 'play' && ui.playView === 'preview' ? 'toSetupPick' : null;
   const title = vw ? viewTitle(vw) : ui.editor ? 'New task' : ui.tab === 'library' ? 'Your Time Starts Now' : ui.tab === 'play' ? playTitle() : 'Data';
   const t = sheet?.kind === 'task' ? (sheet.inGame ? withGameEdit(findTask(sheet.id), store.state.current?.edits?.[sheet.id]) : findTask(sheet.id)) : null;
-  $app.innerHTML = `
+  const html = `
     <header class="hd">${back ? `<button class="ic" style="margin:0 0 0 -12px" data-act="${back}" aria-label="Back">${ICON.back}</button>` : `<span class="mk">${ICON.mark}</span>`}<span class="t">${esc(title)}</span>${vw?.kind === 'host' && !ui.hostEdit ? `<button class="ic" data-r="hostEdit" aria-label="Edit host setup">${ICON_PEN}</button>` : ''}${ui.tab === 'library' && !ui.editor && !vw ? '<button class="ic plus" data-act="newTask" aria-label="New task">+</button>' : ''}<button class="ic" data-act="menu" aria-label="Menu">${ICON.menu}</button></header>
     <main class="main">${main}</main>
     <nav class="tabs">${[['library', 'LIBRARY'], ['play', 'PLAY'], ['data', 'DATA']].map(([k, l]) => `<button class="tab${k === ui.tab ? ' on' : ''}" data-tab="${k}">${ICON[k]}${l}</button>`).join('')}</nav>
     ${t ? taskSheet(t) : sheet?.kind === 'filters' ? filtersDrop() : sheet?.kind === 'shows' ? showsSheet() : sheet?.kind === 'info' ? libInfoSheet(sheet.k) : sheet?.kind === 'menu' ? menuSheet() : ''}
     ${viewSheets()}${dataSheet()}${ui.sheetV === 'players' ? playersSheet() : ''}${tagsSheet()}${infoSheet()}${confirmHtml()}
     ${toast ? `<div class="toast"><span>${esc(toast.text)}</span>${toast.undo ? '<button data-act="undo">UNDO</button>' : ''}</div>` : ''}`;
+  if (keepList && $app.contains(keepList)) patchKeepingList(html); else $app.innerHTML = html;
+  keepList = null;
   renderedTab = ui.tab;
   placeDrop();
   for (const sel of SCROLLERS) { const n = $app.querySelector(sel); const v = ui.scroll[`${ui.tab}|${sel}`]; if (n && v) n.scrollTop = v; }
@@ -282,6 +307,12 @@ function tick() {
   if (!hap) { hap = document.createElement('label'); hap.className = 'hap'; hap.innerHTML = '<input type="checkbox" switch>'; document.body.append(hap); }
   hap.click();
 }
+// Once the index shows, the rest of the rows load in small batches so a jump never waits on them.
+function fillRest() {
+  if (limit >= shown.length || !document.getElementById('list')) return;
+  renderThrough(Math.min(shown.length - 1, limit + 250));
+  setTimeout(fillRest, 40);
+}
 function wireIndex() {
   const list = document.getElementById('list'), ix = document.getElementById('sidx');
   if (!list || !ix) return;
@@ -296,7 +327,7 @@ function wireIndex() {
   const hide = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (!on) { ix.classList.remove('show'); travel = 0; } }, 1500); };
   list.onscroll = () => {
     travel += Math.abs(list.scrollTop - lastTop); lastTop = list.scrollTop;
-    if (!ix.classList.contains('show') && travel > list.clientHeight * 1.5) ix.classList.add('show');
+    if (!ix.classList.contains('show') && travel > list.clientHeight * 1.5) { ix.classList.add('show'); fillRest(); }
     if (ix.classList.contains('show')) hide(); else { clearTimeout(hideT); hideT = setTimeout(() => { travel = 0; }, 800); }
   };
   const go = (y) => {
@@ -304,12 +335,15 @@ function wireIndex() {
     const k = Math.max(0, Math.min(sc.length - 1, Math.floor(((y - r.top) / r.height) * sc.length)));
     if (k === cur) return; cur = k; tick();
     renderThrough(sc[k].start);
-    const h = list.querySelector(`.shd[data-sec="${sc[k].start}"]`) || list.querySelector(`.row[data-open="${shown[sc[k].start].id}"]`);
-    if (h) list.scrollTop = h.offsetTop - list.offsetTop;
+    // Measure from the block's first row: a stuck header reports where it is stuck, not where it sits.
+    const row = list.querySelector(`.row[data-open="${shown[sc[k].start].id}"]`); if (!row) return;
+    const hd = row.previousElementSibling?.classList.contains('shd') ? row.previousElementSibling.offsetHeight : 0;
+    list.scrollTop = row.offsetTop - list.offsetTop - hd;
   };
-  ix.onpointerdown = (e) => { if (!ix.classList.contains('show')) return; e.preventDefault(); clearTimeout(hideT); ix.setPointerCapture(e.pointerId); on = true; cur = -1; go(e.clientY); };
-  ix.onpointermove = (e) => { if (on) { e.preventDefault(); go(e.clientY); } };
-  ix.onpointerup = ix.onpointercancel = () => { on = false; hide(); };
+  ix.onpointerdown = (e) => { if (!ix.classList.contains('show')) return; e.preventDefault(); clearTimeout(hideT); list.style.overflowY = 'hidden'; ix.setPointerCapture(e.pointerId); on = true; cur = -1; go(e.clientY); };
+  let fy = 0, fr = 0;
+  ix.onpointermove = (e) => { if (!on) return; e.preventDefault(); fy = e.clientY; if (!fr) fr = requestAnimationFrame(() => { fr = 0; if (on) go(fy); }); };
+  ix.onpointerup = ix.onpointercancel = () => { on = false; list.style.overflowY = ''; hide(); };
 }
 
 // Rows render in pages of 60 as you scroll, so 4,000+ tasks stay fast.
