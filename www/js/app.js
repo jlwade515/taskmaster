@@ -194,6 +194,20 @@ let renderedTab = null;
 // The Library list can hold thousands of rows; a redraw that keeps the same list (opening a task, a toast)
 // reuses the rows already on screen instead of rebuilding them.
 let keepList = null, listFor = null;
+// The opening screen's grid and clouds in a few spots. Each spot keeps its own clouds across redraws,
+// so a score tap does not restart them.
+const txP = {};
+function texture() {
+  if (!window.TX) return;
+  const put = (el, key, grid) => { if (!el || el.querySelector(':scope > .tx')) return; txP[key] ||= TX.params(); TX.mount(el, { grid, params: txP[key] }); };
+  put(document.querySelector('.card .timer'), 'timer', 24);
+  document.querySelectorAll('.others > div').forEach((el, i) => put(el, `score${i}`, 24));
+  put(document.querySelector('.champ'), 'champ', 48);
+  if (document.querySelector('.main p.empty')) put(document.querySelector('.main'), 'empty', 72);
+  const list = document.getElementById('list');
+  if (list && !list.querySelector('.row') && list.querySelector('.more-row')) put(list, 'empty', 72);
+}
+
 // Swap in everything new except the Library rows, which stay where they are (no detach, no relayout).
 function patchKeepingList(html) {
   const tpl = document.createElement('template'); tpl.innerHTML = html;
@@ -245,6 +259,7 @@ function render() {
   wireIndex();
   afterRender();
   fitLetter();
+  texture();
   // A note with nothing to undo fades by itself.
   clearTimeout(toastT);
   if (toast && !toast.undo) { const mine = toast; toastT = setTimeout(() => { if (toast === mine) { toast = null; document.querySelector('.toast')?.remove(); } }, 2600); }

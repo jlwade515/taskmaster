@@ -135,7 +135,8 @@ export function tagIndex(tasks) {
   for (const t of tasks) for (const g of new Set(t.tags)) c.set(g, (c.get(g) || 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
-export const tagLabel = (g) => g.replace(/-/g, ' ');
+// Tags keep the source's names (so searches still match); the judge reads as the Host on screen.
+export const tagLabel = (g) => g.replace(/-/g, ' ').replace(/\btaskmaster(s)?\b(?= assistant)/gi, "Host's").replace(/\btaskmaster(ly|s)?\b/gi, (m, s) => `Host${s || ''}`);
 
 // Tags matching what you type: words that start with it first, then ones containing it.
 export function findTags(index, q, limit = 40) {

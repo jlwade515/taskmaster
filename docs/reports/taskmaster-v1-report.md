@@ -254,3 +254,12 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | Slow jumps | Fixed | The rest of the list loads in the background once the index shows |
 | Opening a task with the whole list loaded | Fixed | Redraws keep the loaded rows in place (about 5× faster) |
 | Tests | Touch-drag down and back up lands on every block; all click-throughs pass; no console errors. Glide fix needs a real iPhone to confirm |
+
+## Round 16 (22 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Taskmaster → Host in task text | Done | Where it means the judge (e.g. #2834 "portrait of the Host", #1402 "Mr Host"). The show, its theme, movie and show names stay. #16 now "win the game" |
+| Greg → Host | Done | 32 task texts (e.g. "Deliver a cocktail to the Host", "'Host says'"). Show notes about what happened on the show keep the names |
+| Tags | Done | Read Hosts / Host's assistants on screen; tag search unchanged |
+| Texture | Done | Grid and drifting clouds in the timer strip, player score cards, champion card and empty screens. Each keeps its clouds across score taps. Text sits on a halo so lines never cross it. Time buttons are solid |
+| Tests | 47 unit pass; click-throughs pass at 402×874 and 375×667, light and dark; no console errors |

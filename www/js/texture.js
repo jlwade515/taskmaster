@@ -74,5 +74,5 @@
       x.putImageData(img, 0, 0); requestAnimationFrame(f);
     })(t0);
   }
-  window.TX = { mount, flare, burst };
+  window.TX = { mount, flare, burst, params };
 })();
