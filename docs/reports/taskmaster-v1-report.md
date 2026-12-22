@@ -232,3 +232,10 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | Edits during a game | Done | Saved to that game only; the Library keeps the original. Edit sheet says EDITING FOR THIS GAME ONLY; the card shows EDITED. In a game the sheet has text and time limit only |
 | Letter area | Done | Same 72 px grid with drifting silver clouds as the opening screen, light and dark |
 | Tests | 45 unit pass; all click-throughs pass at 402×874 and 375×667, light and dark; no console errors |
+
+## Round 15 (22 Dec)
+| Item | State | Notes |
+|---|---|---|
+| Search by task number | Done | 3391 or #3391 finds that task, whatever the filters |
+| Number index (like iPhone Contacts) | Done | Numbers down the right edge (1, 200 … 4400), always there. Tap or slide to jump straight to a block, with a haptic tick per block on iOS 18+. Sticky block headers (#2800). Hidden during word searches; with filters, an empty block goes to the next one with tasks |
+| Tests | 46 unit pass; click-throughs pass at 402×874 and 375×667, light and dark; no console errors |

@@ -91,7 +91,7 @@ function libraryHtml() {
   const ph = `${(filtersOn() ? n : libTasks().length).toLocaleString()} ${ui.scope === 'hidden' ? 'hidden ' : ''}task${(filtersOn() ? n : 2) === 1 ? '' : 's'}`;
   return `
     <div class="sbar"><div class="search">${ICON.search}<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search ${ph}" value="${esc(ui.query)}">${ui.query ? '<button class="clr" data-act="clear" aria-label="Clear">×</button>' : ''}<button class="fbtn" data-act="filters" aria-label="Filters${nOn ? `, ${nOn} on` : ''}">${ICON.filter}${nOn ? `<span class="bdg">${nOn}</span>` : ''}</button></div></div>
-    <div class="list" id="list">${shown.slice(0, limit).map(rowHtml).join('')}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div>`;
+    <div class="lwrap"><div class="sidx" id="sidx" aria-label="Jump to task number"></div><div class="list" id="list">${rowsHtml(0, limit)}${n > limit ? '<div class="more-row" id="sentinel">Loading more…</div>' : n === 0 ? `<div class="more-row">${ui.scope === 'hidden' ? 'Nothing hidden.' : ui.scope === 'fav' ? 'No favorites yet. Open a task and tap ☆.' : ui.scope === 'mine' ? 'No tasks of your own yet. Tap + to write one.' : 'No tasks match.'}</div>` : ''}</div></div>`;
 }
 
 function taskSheet(t) {
@@ -217,6 +217,7 @@ function render() {
   for (const sel of SCROLLERS) { const n = $app.querySelector(sel); const v = ui.scroll[`${ui.tab}|${sel}`]; if (n && v) n.scrollTop = v; }
   if (focus) { const f = focus.id ? document.getElementById(focus.id) : document.querySelector(`[data-name="${focus.name}"]`); if (f) { f.focus({ preventScroll: true }); try { if (focus.start != null) f.setSelectionRange(focus.start, focus.end); } catch {} } }
   watchSentinel();
+  wireIndex();
   afterRender();
   fitLetter();
   // A note with nothing to undo fades by itself.
@@ -235,6 +236,73 @@ function placeDrop() {
 }
 addEventListener('resize', placeDrop);
 
+// Section index, like iPhone Contacts: task numbers in blocks (1, 200, 400 …) down the right edge,
+// always there when the list is in number order. Tap or slide along it: the list jumps to that block
+// with no animation and a light tap of haptic feedback for each new block. Blocks have sticky headers.
+let secs = null, secsFor = null;
+function sections() {
+  if (secsFor === shown) return secs;
+  secsFor = shown; secs = null;
+  const nums = shown.filter((t) => t.no).map((t) => t.no);
+  if (shown.length < 120 || nums.length < 2 || ui.query.trim()) return null;
+  for (let i = 1; i < nums.length; i++) if (nums[i] < nums[i - 1]) return null;   // not in number order
+  const list = document.getElementById('list'); const room = Math.max(200, (list?.clientHeight || 560) - 24);
+  const max = nums[nums.length - 1], fit = Math.floor(room / 21);
+  const step = [50, 100, 200, 250, 500, 1000, 2000].find((x) => Math.floor(max / x) + 1 <= fit) || 5000;
+  const out = []; let j = 0;
+  for (let v = 0; v <= max; v += step) {
+    while (j < shown.length && !(shown[j].no >= Math.max(1, v))) j++;
+    out.push({ label: v === 0 ? '1' : String(v), start: v === 0 ? 0 : j });
+  }
+  // A block with no tasks (filters) points at the next one that has some.
+  for (let k = out.length - 1; k >= 0; k--) if (out[k].start >= shown.length) out[k].start = k + 1 < out.length ? out[k + 1].start : shown.length - 1;
+  secs = out; return secs;
+}
+// Rows from..to, with a sticky header where a block starts.
+function rowsHtml(from, to) {
+  const sc = sections(); const starts = sc ? new Map(sc.map((x, k) => [x.start, k])) : null; let h = '';
+  for (let i = from; i < to && i < shown.length; i++) {
+    if (starts?.has(i)) { const k = starts.get(i); const lab = sc[k].label; h += `<div class="shd" data-sec="${i}">#${lab === '1' ? '1' : lab}</div>`; }
+    h += rowHtml(shown[i]);
+  }
+  return h;
+}
+function renderThrough(k) {
+  if (k < limit) return;
+  const list = document.getElementById('list'); const s = document.getElementById('sentinel'); const from = limit;
+  limit = Math.min(shown.length, k + PAGE); ui.limit = limit;
+  const html = rowsHtml(from, limit);
+  if (s) s.insertAdjacentHTML('beforebegin', html); else list.insertAdjacentHTML('beforeend', html);
+  if (limit >= shown.length) { s?.remove(); io?.disconnect(); }
+}
+// iPhone Safari has no vibrate(); tapping a hidden switch gives the system's selection tick (iOS 18+).
+let hap;
+function tick() {
+  if (navigator.vibrate) { navigator.vibrate(4); return; }
+  if (!hap) { hap = document.createElement('label'); hap.className = 'hap'; hap.innerHTML = '<input type="checkbox" switch>'; document.body.append(hap); }
+  hap.click();
+}
+function wireIndex() {
+  const list = document.getElementById('list'), ix = document.getElementById('sidx');
+  if (!list || !ix) return;
+  const sc = sections(); const wrap = ix.parentElement;
+  wrap.classList.toggle('idx', !!sc);
+  if (!sc) { ix.innerHTML = ''; return; }
+  ix.innerHTML = `<div class="ix">${sc.map((x) => `<span>${x.label}</span>`).join('')}</div>`;
+  let cur = -1, on = false;
+  const go = (y) => {
+    const r = ix.firstChild.getBoundingClientRect();
+    const k = Math.max(0, Math.min(sc.length - 1, Math.floor(((y - r.top) / r.height) * sc.length)));
+    if (k === cur) return; cur = k; tick();
+    renderThrough(sc[k].start);
+    const h = list.querySelector(`.shd[data-sec="${sc[k].start}"]`) || list.querySelector(`.row[data-open="${shown[sc[k].start].id}"]`);
+    if (h) list.scrollTop = h.offsetTop - list.offsetTop;
+  };
+  ix.onpointerdown = (e) => { e.preventDefault(); ix.setPointerCapture(e.pointerId); on = true; cur = -1; go(e.clientY); };
+  ix.onpointermove = (e) => { if (on) { e.preventDefault(); go(e.clientY); } };
+  ix.onpointerup = ix.onpointercancel = () => { on = false; };
+}
+
 // Rows render in pages of 60 as you scroll, so 4,000+ tasks stay fast.
 let io;
 function watchSentinel() {
@@ -245,7 +313,7 @@ function watchSentinel() {
     if (!es.some((e) => e.isIntersecting)) return;
     const list = document.getElementById('list');
     const from = limit; limit += PAGE; ui.limit = limit;
-    s.insertAdjacentHTML('beforebegin', shown.slice(from, limit).map(rowHtml).join(''));
+    s.insertAdjacentHTML('beforebegin', rowsHtml(from, limit));
     if (limit >= shown.length) { s.remove(); io.disconnect(); }
   }, { root: document.getElementById('list'), rootMargin: '600px' });
   io.observe(s);
@@ -345,7 +413,7 @@ $app.addEventListener('input', (e) => {
     // Update only the list and count so the search box keeps focus.
     const list = document.getElementById('list');
     const tmp = document.createElement('div'); tmp.innerHTML = libraryHtml();
-    list.replaceWith(tmp.querySelector('#list'));
+    list.replaceWith(tmp.querySelector('#list')); wireIndex();
     const s = document.querySelector('.search');
     if (ui.query && !s.querySelector('.clr')) s.querySelector('.fbtn').insertAdjacentHTML('beforebegin', '<button class="clr" data-act="clear" aria-label="Clear">×</button>');
     if (!ui.query) s.querySelector('.clr')?.remove();

@@ -55,6 +55,9 @@ export function filterTasks(tasks, { scope = 'all', show = null, fmt = [], types
   const shows = show == null ? [] : [].concat(show).map(String);
   const xs = { fmt: [], types: [], tags: [], setup: [], len: [], show: [], ...x };
   const isType = (t, k) => (k === 'home' ? t.home : t.flags.includes(k));
+  // A task number (3391 or #3391) finds that task, whatever the filters.
+  const num = query.trim().match(/^#?(\d+)$/);
+  if (num) return tasks.filter((t) => t.no === Number(num[1]));
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return tasks.filter((t) => {
     const hidden = store.isHidden(t.id);

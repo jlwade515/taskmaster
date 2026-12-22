@@ -33,6 +33,15 @@ test('search matches brief text, tags and show code; all words must match', asyn
   assert.ok(filterTasks(tasks, { query: 'zzqqxx' }, s).length === 0);
 });
 
+test('a task number finds that task, with or without #, whatever the filters', async () => {
+  const s = await fresh();
+  const one = tasks.find((x) => x.no);
+  for (const q of [String(one.no), `#${one.no}`, ` ${one.no} `]) {
+    const r = filterTasks(tasks, { query: q, fmt: ['zz'], scope: 'fav' }, s);
+    assert.deepEqual(r.map((x) => x.id), [one.id]);
+  }
+});
+
 test('hidden tasks leave every list except Hidden; favorites filter works', async () => {
   const s = await fresh();
   const t = find(/^Bring in the best drinking vessel/);
