@@ -205,3 +205,10 @@ Mockups: https://claude.ai/artifact/Dk5CifWa2sJAb61KZqMv8W, https://claude.ai/ar
 | App icon | Kept | Light gray, navy stopwatch, orange button and hand |
 | Opening screen | Done | Stopwatch over YOUR TIME **STARTS** NOW. White watch face (charcoal in dark mode). The hand ticks once, 20 sharp ticks in 1.6 s, and stops where the icon's hand points. 72 px grid a shade lighter than the background; silver clouds drift through the grid lines only, random each launch (same engine as FOOD FEUD); grain stays put and comes up where clouds pass. About 2 s, tap to skip, scales to iPad. Still when the phone asks for reduced motion; skipped in automated tests |
 | Tests | 45 unit pass; opening screen checked at 402×874, 375×667 and iPad in light and dark (about 65 fps); all click-throughs pass; no console errors |
+
+## Round 12b (21 Dec) — mockup: https://claude.ai/artifact/AsKUfhxX9tSx88cSZVQGhh
+| Item | State | Notes |
+|---|---|---|
+| App icon | Done | Navy background, off-white stopwatch, orange button and hand. The light gray icon nearly vanished on dark Home Screens. Re-add the app to the Home Screen to pick it up |
+| Texture on buttons | Dropped | Your call |
+| Envelope | Mockup out | Options A–D: https://claude.ai/artifact/4dRwM7f6GTzejYLzisGmcz |
